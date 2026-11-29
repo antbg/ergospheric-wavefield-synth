@@ -1,0 +1,3137 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ERGOSPHERIC WAVEFIELD SYNTHESIZER — 2x4 Relativistic Vortex Lattice &amp; Topological Semaphores</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      background-color: #0a0c10;
+      color: #e2e8f0;
+      user-select: none;
+      -webkit-user-select: none;
+      overscroll-behavior: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0d1017;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #263042;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #384761;
+    }
+    .gpu-maximized {
+      position: fixed !important;
+      inset: 0 !important;
+      z-index: 50 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      border-radius: 0 !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col font-mono bg-[#0a0c10] text-slate-200 p-2 sm:p-2.5 gap-2">
+
+  <!-- ===================================================================== -->
+  <!-- 1. TOP TELEMETRY & STUDIO CONTROL BAR                                 -->
+  <!-- ===================================================================== -->
+  <header class="bg-[#10141d] border border-slate-800/90 rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-lg">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <span id="statusLed" class="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)] shrink-0 transition-colors duration-300"></span>
+      <div class="truncate">
+        <div class="flex items-baseline gap-2 flex-wrap">
+          <h1 class="text-xs sm:text-sm font-bold tracking-wider text-teal-300 uppercase">Ergospheric Wavefield Synthesizer</h1>
+          <span class="hidden xl:inline text-[11px] text-slate-400 font-sans">2&times;4 Relativistic Vortex Lattice &amp; Topological Semaphores</span>
+        </div>
+        <div class="text-[10px] text-slate-400 tracking-tight">
+          A. B. Georgiev, Independent Researcher &bull; <span id="audioStateLabel" class="text-amber-400 font-semibold">DSP STANDBY (60 FPS FIELD LIVE)</span>
+          <span id="midiStatusBadge" class="ml-1.5 text-slate-500">&bull; MIDI: Unbound</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Dynamical & Acoustic Telemetry Readouts -->
+    <div class="flex flex-wrap items-center gap-2.5 text-[11px] bg-[#0b0e14] border border-slate-800/80 rounded-md px-2.5 py-1">
+      <div title="Real-Time Simulation & Shader Frame Rate">
+        <span class="text-slate-500">FPS:</span>
+        <span id="metricFps" class="text-emerald-300 font-semibold">60</span>
+      </div>
+      <div class="text-slate-700">|</div>
+      <div title="Global Kuramoto Rotary Phase Coherence R">
+        <span class="text-slate-500">COH R:</span>
+        <span id="metricR" class="text-teal-300 font-semibold">62.0%</span>
+      </div>
+      <div class="text-slate-700">|</div>
+      <div title="Emergent Characteristic Dynamical Cycle Time (1 tau)">
+        <span class="text-slate-500">1&tau;:</span>
+        <span id="metricTau" class="text-cyan-300 font-semibold">4.4s</span>
+      </div>
+      <div class="text-slate-700">|</div>
+      <div title="Effective Relativistic Acoustic Wave Speed c_s">
+        <span class="text-slate-500">c_s:</span>
+        <span id="metricCs" class="text-sky-300 font-semibold">1.21</span>
+      </div>
+      <div class="text-slate-700">|</div>
+      <div title="Active In-Flight Quantized Kelvin-Wave Solitons">
+        <span class="text-slate-500">SOLITONS:</span>
+        <span id="metricSolitons" class="text-amber-300 font-semibold">0</span>
+      </div>
+      <div class="text-slate-700 hidden sm:inline">|</div>
+      <div class="hidden sm:flex items-center gap-2" title="Real-Time Audio RMS Telemetry: Sub-Harmonic (<120Hz), Modal Mid (~900Hz), and Cavern FDN">
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] text-slate-500">SUB</span>
+          <div class="w-10 h-2 bg-slate-900 rounded overflow-hidden border border-slate-800">
+            <div id="meterSub" class="h-full bg-emerald-400 transition-all duration-75" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] text-slate-500">MID</span>
+          <div class="w-10 h-2 bg-slate-900 rounded overflow-hidden border border-slate-800">
+            <div id="meterMid" class="h-full bg-cyan-400 transition-all duration-75" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <span class="text-[9px] text-slate-500">FDN</span>
+          <div class="w-10 h-2 bg-slate-900 rounded overflow-hidden border border-slate-800">
+            <div id="meterCav" class="h-full bg-purple-400 transition-all duration-75" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Hardware & Viewport Control Buttons -->
+    <div class="flex flex-wrap items-center gap-1.5">
+      <button id="btnAudioToggle" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] text-white shadow-[0_0_12px_rgba(16,185,129,0.35)] border border-emerald-400/40 transition">
+        Start Audio DSP
+      </button>
+      <button id="btnLayoutToggle" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        View: Split Lab
+      </button>
+      <button id="btnFullscreenGpu" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        Fullscreen GPU
+      </button>
+      <button id="btnBindMidi" class="px-2.5 py-1.5 rounded-md text-xs font-medium bg-indigo-950/90 hover:bg-indigo-900 text-indigo-200 border border-indigo-700/60 transition">
+        Bind WebMIDI
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- 2. MAIN DUAL-PANE VIEWPORT (WEBGL2 CONTINUOUS FIELD + 2D RADAR)       -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 min-h-[320px] flex flex-col lg:flex-row gap-2 overflow-hidden">
+    <section id="gpuPane" class="relative flex-1 lg:w-[64%] min-h-[260px] bg-[#05070a] border border-slate-800/90 rounded-lg overflow-hidden flex flex-col shadow-inner">
+      <div class="z-10 bg-[#0d1118]/90 backdrop-blur-sm border-b border-slate-800/80 px-2 py-1.5 flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex flex-wrap items-center gap-1">
+          <button data-regime="0" class="regime-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-teal-600/90 text-white border border-teal-400/50 transition">
+            1: Ergospheric Lattice
+          </button>
+          <button data-regime="1" class="regime-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            2: Cymatic Phased Array
+          </button>
+          <button data-regime="2" class="regime-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            3A: Wormhole (Quasi-Static c=&infin;)
+          </button>
+          <button data-regime="3" class="regime-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+            3B: Wormhole (Causally Retarded)
+          </button>
+        </div>
+        <button id="btnExitMax" class="hidden px-2 py-0.5 rounded text-[11px] bg-rose-800/90 hover:bg-rose-700 text-white border border-rose-500/50">
+          Exit Fullscreen [Esc]
+        </button>
+      </div>
+      <div class="relative flex-1 w-full h-full min-h-[220px]">
+        <canvas id="glCanvas"></canvas>
+      </div>
+    </section>
+
+    <section id="radarPane" class="lg:w-[36%] min-h-[240px] bg-[#0d1017] border border-slate-800/90 rounded-lg overflow-hidden flex flex-col shadow-inner">
+      <div class="bg-[#111620] border-b border-slate-800/80 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px]">
+        <span class="font-semibold text-slate-300 tracking-wide uppercase">2&times;4 Topological Radar</span>
+        <span class="text-slate-400 truncate">Click: Focus &bull; Drag Y: Spin &bull; Dbl-Click: Slip</span>
+      </div>
+      <div class="relative flex-1 w-full h-full min-h-[200px]">
+        <canvas id="radarCanvas" class="cursor-ns-resize touch-none"></canvas>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- 3. TELEMETRY EVENT LOG STRIP                                          -->
+  <!-- ===================================================================== -->
+  <section class="bg-[#10141d] border border-slate-800/90 rounded-lg px-3 py-1.5 flex items-center gap-3 shrink-0">
+    <div id="hudAccent" class="w-2 self-stretch rounded-sm bg-teal-500 shrink-0 transition-colors duration-200"></div>
+    <div class="min-w-0 flex-1">
+      <div class="flex items-center justify-between gap-2">
+        <span id="hudTitle" class="text-xs font-bold text-slate-100 truncate">
+          ERGOSPHERIC WAVEFIELD SYNTHESIZER &mdash; 8 COUPLED VORTEX OSCILLATORS
+        </span>
+        <span id="focusBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-teal-300 border border-slate-700 shrink-0">
+          FOCUS: N1: E3 (2/1)
+        </span>
+      </div>
+      <div id="hudDetail" class="text-[11px] text-slate-400 truncate font-sans">
+        Autonomous C1 relativistic Kuramoto dynamics active. Select any oscillator on the radar, turn BROWSE, or trigger a Topological Semaphore below.
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 4. 16-BUTTON TOPOLOGICAL SEMAPHORE MATRIX                             -->
+  <!-- ===================================================================== -->
+  <section class="bg-[#0e121a] border border-slate-800/90 rounded-lg p-1.5 shrink-0 flex flex-col gap-1.5">
+    <div id="semaphoreRow1" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5"></div>
+    <div id="semaphoreRow2" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5"></div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- 5. BOTTOM 16-CHANNEL VECTOR STUDIO FADER DECK (CH 16 = BROWSE FOCUS)  -->
+  <!-- ===================================================================== -->
+  <section class="bg-[#0e121a] border border-slate-800/90 rounded-lg p-1.5 shrink-0 overflow-x-auto">
+    <div id="faderDeck" class="grid grid-cols-4 sm:grid-cols-8 lg:grid-cols-[repeat(16,minmax(0,1fr))] gap-1.5 min-w-[720px] lg:min-w-0 h-[126px] sm:h-[136px]"></div>
+  </section>
+
+  <script>
+  (function () {
+    'use strict';
+
+    const TWO_PI = Math.PI * 2.0;
+    const faderElements = {};
+
+    function clamp(v, lo, hi) {
+      return v < lo ? lo : (v > hi ? hi : v);
+    }
+
+    function wrapTwoPi(a) {
+      let r = a % TWO_PI;
+      return r < 0.0 ? r + TWO_PI : r;
+    }
+
+    function wrapPi(a) {
+      let r = (a + Math.PI) % TWO_PI;
+      if (r < 0.0) r += TWO_PI;
+      return r - Math.PI;
+    }
+
+    // ---------------------------------------------------------------------
+    // 1. 2x4 VORTEX LATTICE TOPOLOGY, STATE & TOPOLOGICAL SEMAPHORE SPECS
+    // ---------------------------------------------------------------------
+    const BASE_RATIOS = [2.0, 32 / 15, 3.0, 16 / 5, 1.0, 16 / 15, 1.5, 7 / 4];
+    const NODE_NAMES = [
+      'N1: E3 (2/1)',  'N2: F3 (32/15)', 'N3: B3 (3/1)', 'N4: C4 (16/5)',
+      'N5: E2 (1/1)',  'N6: F2 (16/15)', 'N7: B2 (3/2)', 'N8: D3 (7/4)'
+    ];
+    const NODE_XS = [-0.66, -0.22, 0.22, 0.66, -0.66, -0.22, 0.22, 0.66];
+    const NODE_YS = [ 0.34,  0.34, 0.34, 0.34, -0.34, -0.34,-0.34,-0.34];
+    const INIT_SPINS = [0.46, 0.58, 0.52, 0.64, 0.55, 0.42, 0.62, 0.49];
+
+    const state = {
+      fundMidi: 28,          // E1 = 41.2034 Hz, E2 = 82.4069 Hz
+      accretion: 0.54,       // Environmental Inflow
+      coupling: 0.56,        // Medium Stiffness & Wave Speed c_s
+      torsion: 0.00,         // Bipolar Spectral Shear
+      upperGain: 0.88,       // Row 0 Upper Harmonic Register Gain
+      lowerGain: 0.94,       // Row 1 Lower Fundamental + Sub-Harmonic Gain
+      solitonGain: 0.52,     // Kelvin-Wave Modal Bridge Gain
+      cavernGain: 0.34,      // Cavern Hadamard FDN Return
+      focusSelect: 0,        // Stepped Focus Selector (Ch 16 / DDJ-FLX4 BROWSE)
+      spin_0: INIT_SPINS[0],
+      spin_1: INIT_SPINS[1],
+      spin_2: INIT_SPINS[2],
+      spin_3: INIT_SPINS[3],
+      spin_4: INIT_SPINS[4],
+      spin_5: INIT_SPINS[5],
+      spin_6: INIT_SPINS[6],
+      spin_7: INIT_SPINS[7]
+    };
+
+    const lattice = {
+      focusNode: 0,
+      orderR: 0.62,
+      meanPhase: 0.0,
+      tripSec: 4.4,
+      cs: 1.21,
+      overclockTimer: 0.0,
+      adiabaticTimer: 0.0,
+      rewired: false,
+      subRms: 0.0,
+      midRms: 0.0,
+      cavernRms: 0.0,
+      lastWave: { x: 0.0, y: 0.0, age: 2.0, color: '#2dd4bf', isGlobal: false, palBias: 0.0, shearBoost: 0.03 },
+      solitons: [],
+      nativeEdges: [],
+      edges: [],
+      nodes: Array.from({ length: 8 }, (_, i) => {
+        const phi0 = wrapTwoPi(i * 0.78539816);
+        return {
+          id: i,
+          name: NODE_NAMES[i],
+          x: NODE_XS[i],
+          y: NODE_YS[i],
+          pan: clamp(NODE_XS[i] * 1.12, -0.82, 0.82),
+          row: Math.floor(i / 4),
+          baseRatio: BASE_RATIOS[i],
+          formRatio: BASE_RATIOS[i],
+          spinTarget: INIT_SPINS[i],
+          recoil: 0.0,
+          effSpin: INIT_SPINS[i],
+          chi: 1,
+          phase: phi0,                            // True oscillator rotary phase [0, 2pi); drives 1:1 inner geodesic triad
+          outerGeoPhase: wrapTwoPi(phi0 * 0.64),  // Persistent 0.64x static-limit geodesic triad [0, 2pi)
+          phaseLockDelta: 0.0,                    // Smooth shortest-arc alignment buffer
+          outerLockDelta: 0.0,                    // Smooth outer-shell alignment buffer
+          energy: 0.18 + i * 0.08,
+          thermalGlow: 0.25,
+          weight: 1.0,
+          irrMass: 0.0,
+          irrMassSmooth: 0.0,
+          impulseHalo: 0.0,
+          slipProg: 0.0,
+          slipDrop: 0.0,
+          inEnergyBuf: 0.0,
+          inPhaseBuf: 0.0,
+          mods: {
+            shell: 0.0,       // Reflective Boundary (5-8 tau)
+            projection: 0.0,  // Spectral Projection (4.0 tau)
+            damping: 0.0,     // Localized Damping (6.0 tau)
+            gate: 0.0,        // Emission Gate (1-2 tau)
+            cloak: 0.0,       // Phantom Propagation (3.0 tau)
+            pinned: 0.0,      // Phase Pinning (3.0 tau)
+            impulse: 0.0,     // Emitter Transient Impulse (1.0 tau)
+            impulseRecv: 0.0, // Target Sympathetic Impulse Flare (0.85 tau)
+            rowLock: 0.0      // Sustained Collinear Row Phase Coherence (2.2 tau)
+          }
+        };
+      })
+    };
+
+    function buildNativeAdjacency() {
+      const mat = Array.from({ length: 8 }, () => new Float32Array(8));
+      for (let i = 0; i < 8; i++) {
+        for (let j = 0; j < 8; j++) {
+          if (i !== j) {
+            const dx = lattice.nodes[i].x - lattice.nodes[j].x;
+            const dy = lattice.nodes[i].y - lattice.nodes[j].y;
+            const d = Math.hypot(dx, dy);
+            mat[i][j] = d < 0.82 ? Math.max(0.12, 0.88 - d) * 1.45 : 0.0;
+          }
+        }
+      }
+      lattice.nativeEdges = mat;
+      lattice.edges = mat.map(row => new Float32Array(row));
+      lattice.rewired = false;
+    }
+    buildNativeAdjacency();
+
+    // 16 Formal Topological Semaphores
+    const SEMAPHORE_SPECS = [
+      { id: 'shell',         label: 'Reflective Boundary',  color: '#f59e0b', isGlobal: false, palBias:  0.10, tip: 'Encases focused oscillator in a 5-8 tau golden reflective shell (blocks Kuramoto pull & elastically reflects incoming solitons).' },
+      { id: 'chiralInv',     label: 'Chiral Inversion',     color: '#f97316', isGlobal: false, palBias:  0.36, tip: 'Inverts focused oscillator spin handedness (chi = -chi), reversing spiral shear and chiral FM harmonic ratio.' },
+      { id: 'projection',    label: 'Spectral Projection',  color: '#a855f7', isGlobal: false, palBias:  0.28, tip: 'Projects focused oscillator harmonic ratio onto coupled neighbors for 4.0 tau without altering underlying base ratios.' },
+      { id: 'damping',       label: 'Localized Damping',    color: '#84cc16', isGlobal: false, palBias: -0.10, tip: 'Attaches 6.0 tau weight decay to focused oscillator, draining coupling weight toward the 0.04 gravitational eclipse floor.' },
+      { id: 'restoration',   label: 'Vitality Restore',     color: '#10b981', isGlobal: true,  palBias: -0.26, tip: 'Purges localized damping across all 8 oscillators and restores autopoietic coupling weights.' },
+      { id: 'rewiring',      label: 'Stochastic Rewiring',  color: '#d946ef', isGlobal: true,  palBias:  0.28, tip: 'Replaces native 2x4 metric links with 3 non-local wormhole links per oscillator.' },
+      { id: 'gate',          label: 'Emission Gate',        color: '#d97706', isGlobal: false, palBias:  0.18, tip: 'Inhibits soliton phase-slips on focused oscillator for 1-2 tau while raising rotational free-energy ceiling to 1.42.' },
+      { id: 'cloak',         label: 'Phantom Propagation',  color: '#38bdf8', isGlobal: false, palBias: -0.18, tip: 'Focused oscillator enters 3.0 tau translucent phantom mode (emitted solitons leave zero M_irr trace and do not perturb receivers).' },
+      { id: 'collinearLock', label: 'Collinear Phase Lock', color: '#fbbf24', isGlobal: true,  palBias:  0.22, tip: 'Smoothly aligns all 4 collinear oscillators in focused register row into 2.2 tau 1:1 synchronous phase lock.' },
+      { id: 'quench',        label: 'Thermal Quench',       color: '#ef4444', isGlobal: true,  palBias:  0.38, tip: 'Drops rotational free energy across focused register row to 0.02 thermal vacuum and clears pending buffers.' },
+      { id: 'surge',         label: 'Accretion Surge',      color: '#60a5fa', isGlobal: true,  palBias:  0.16, tip: 'Injects +0.52 rotational free energy across all 8 oscillators simultaneously, triggering superradiant cascades.' },
+      { id: 'adiabatic',     label: 'Adiabatic Phase Lock', color: '#7dd3fc', isGlobal: true,  palBias: -0.40, tip: 'Cryogenic shortest-arc reconciliation: 82% shortest-arc pull + 3.0 tau modal dispersion damping & global Kuramoto lock.' },
+      { id: 'pinning',       label: 'Phase Pinning',        color: '#94a3b8', isGlobal: false, palBias: -0.15, tip: 'Freezes rotary phase precession across focused subgraph into a standing wave for 3.0 tau.' },
+      { id: 'impulse',       label: 'Transient Impulse',    color: '#f43f5e', isGlobal: false, palBias:  0.38, tip: '1.0 tau spin surge (+0.30) launching fast crimson impulse solitons that excite coupled targets (+0.42 energy & modal ping).' },
+      { id: 'overclock',     label: 'Metric Overclock',     color: '#34d399', isGlobal: true,  palBias: -0.22, tip: 'Boosts acoustic wave speed c_s and metabolic integration rate by 1.85x for 4.0 tau.' },
+      { id: 'reset',         label: 'Topology Reset',       color: '#cbd5e1', isGlobal: true,  palBias:  0.00, tip: 'Clears active modifiers, restores uniform homochirality (chi = +1), base ratios, and native 2x4 metric adjacency.' }
+    ];
+
+    // 16-Channel Vector Studio Fader Specifications
+    const FADER_ORDER = [
+      'spin_0', 'spin_1', 'spin_2', 'spin_3',
+      'spin_4', 'spin_5', 'spin_6', 'spin_7',
+      'accretion', 'coupling', 'torsion', 'upperGain', 'lowerGain', 'solitonGain', 'cavernGain', 'focusSelect'
+    ];
+
+    const FADER_SPECS = {};
+    [
+      ['N1 E3', 'D1 TRIM', '#2dd4bf'],
+      ['N2 F3', 'D1 HI',   '#38bdf8'],
+      ['N3 B3', 'D1 MID',  '#60a5fa'],
+      ['N4 C4', 'D1 LOW',  '#818cf8'],
+      ['N5 E2', 'D2 TRIM', '#34d399'],
+      ['N6 F2', 'D2 HI',   '#84cc16'],
+      ['N7 B2', 'D2 MID',  '#eab308'],
+      ['N8 D3', 'D2 LOW',  '#f59e0b']
+    ].forEach((info, idx) => {
+      const key = 'spin_' + idx;
+      FADER_SPECS[key] = {
+        title: info[0], hw: info[1], color: info[2],
+        lo: 0.05, hi: 1.00, def: INIT_SPINS[idx], bipolar: false, nodeIdx: idx,
+        fmt: v => Math.round(v * 100) + '%',
+        apply: v => { lattice.nodes[idx].spinTarget = v; }
+      };
+    });
+
+    Object.assign(FADER_SPECS, {
+      accretion:   { title: 'INFLOW',     hw: 'TEMPO 1',    color: '#4ade80', lo: 0.10, hi: 1.20, def: 0.54, bipolar: false, fmt: v => Math.round(v * 100) + '%', apply: () => {} },
+      coupling:    { title: 'STIFFNESS',  hw: 'L-JOG/CFX1', color: '#22d3ee', lo: 0.08, hi: 1.00, def: 0.56, bipolar: false, fmt: v => 'c=' + v.toFixed(2), apply: () => {} },
+      torsion:     { title: 'TORSION',    hw: 'R-JOG/CFX2', color: '#fb923c', lo: -1.00, hi: 1.00, def: 0.00, bipolar: true, fmt: v => (v >= 0 ? '+' : '') + (v * 12).toFixed(1) + 'st', apply: () => {} },
+      upperGain:   { title: 'UPPER REG',  hw: 'CH1 FDR',    color: '#34d399', lo: 0.00, hi: 1.30, def: 0.88, bipolar: false, fmt: v => Math.round(v * 100) + '%', apply: () => {} },
+      lowerGain:   { title: 'LOWER REG',  hw: 'CH2 FDR',    color: '#10b981', lo: 0.00, hi: 1.30, def: 0.94, bipolar: false, fmt: v => Math.round(v * 100) + '%', apply: () => {} },
+      solitonGain: { title: 'SOLITON',    hw: 'TEMPO 2',    color: '#38bdf8', lo: 0.00, hi: 1.25, def: 0.52, bipolar: false, fmt: v => Math.round(v * 100) + '%', apply: () => {} },
+      cavernGain:  { title: 'CAVERN FDN', hw: 'XFADER',     color: '#c084fc', lo: 0.00, hi: 1.00, def: 0.34, bipolar: false, fmt: v => Math.round(v * 100) + '%', apply: () => {} },
+      focusSelect: { title: 'FOCUS',      hw: 'BROWSE',     color: '#2dd4bf', lo: 0.00, hi: 7.00, def: 0.00, bipolar: false, stepped: true, fmt: v => 'N' + (Math.round(v) + 1), apply: v => setFocusNode(Math.round(v)) }
+    });
+    
+    // === START OF CHUNK 2 OF 4 ===
+    // ---------------------------------------------------------------------
+    // 2. REAL-TIME WEBAUDIO `AudioWorklet` DSP ENGINE (WARM CLASSIC RESONZ SOLITONS)
+    // ---------------------------------------------------------------------
+    const WORKLET_PROCESSOR_SOURCE = `
+      class ErgosphericWavefieldProcessor extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          const sr = sampleRate || 48000;
+          this.sr = sr;
+          this.invSr = 1.0 / sr;
+          this.twoPi = Math.PI * 2.0;
+
+          // Deterministic PRNG + Paul Kellet 7-pole Pink Noise state
+          this.rngState = 0x13579bdf;
+          this.pk0 = 0; this.pk1 = 0; this.pk2 = 0;
+          this.pk3 = 0; this.pk4 = 0; this.pk5 = 0; this.pk6 = 0;
+
+          // Sub-Harmonic Floor oscillator & filter states (E1 = 41.2034 Hz)
+          this.subPhaseE1 = 0.0;
+          this.b1PhaseL = 0.0; this.b1PrevL = 0.0;
+          this.b1PhaseR = 0.25; this.b1PrevR = 0.0;
+          this.subNoiseHpf = this.makeBiquad();
+          this.subNoiseLpf = this.makeBiquad();
+          this.subRes1 = this.makeResonz();
+          this.subRes2 = this.makeResonz();
+          this.subOutLpfL = this.makeBiquad();
+          this.subOutLpfR = this.makeBiquad();
+          this.subDcL = { x1: 0, y1: 0 };
+          this.subDcR = { x1: 0, y1: 0 };
+
+          // Global lagged parameters
+          this.orderR = 0.62; this.orderRTgt = 0.62;
+          this.torsionSemis = 0.0; this.torsionTgt = 0.0;
+          this.cryo = 0.0; this.cryoTgt = 0.0;
+          this.upperGain = 0.88; this.upperGainTgt = 0.88;
+          this.lowerGain = 0.94; this.lowerGainTgt = 0.94;
+          this.solitonGain = 0.52; this.solitonGainTgt = 0.52;
+          this.cavernGain = 0.34; this.cavernGainTgt = 0.34;
+
+          // 8 Persistent Vortex Oscillator DSP slots
+          const initRatios = [2.0, 32/15, 3.0, 16/5, 1.0, 16/15, 1.5, 7/4];
+          const initPans   = [-0.739, -0.246, 0.246, 0.739, -0.739, -0.246, 0.246, 0.739];
+          this.oscNodes = Array.from({ length: 8 }, (_, i) => ({
+            row: i < 4 ? 0 : 1,
+            pan: initPans[i],
+            spin: 0.52, spinTgt: 0.52,
+            energy: 0.35, energyTgt: 0.35,
+            pulse: 0.0, pulseTgt: 0.0,
+            weight: 1.0, weightTgt: 1.0,
+            ratio: initRatios[i], ratioTgt: initRatios[i],
+            modGlow: 0.0, modGlowTgt: 0.0,
+            harmRatio: 1.4983,
+            modPhase: i * 0.6, modPrev: 0.0,
+            carPhaseL: i * 0.4, carPhaseR: i * 0.4 + 0.2,
+            dustEnvA: 0.0, dustEnvB: 0.0,
+            pingRes: this.makeResonz(),
+            formResL: this.makeResonz(),
+            formResR: this.makeResonz(),
+            hpfL: this.makeBiquad(), hpfR: this.makeBiquad(),
+            lpfL: this.makeBiquad(), lpfR: this.makeBiquad(),
+            dcL: { x1: 0, y1: 0 }, dcR: { x1: 0, y1: 0 }
+          }));
+
+          // Pre-allocated 24-Voice Polyphonic Pool (Warm Classic Resonz Solitons + 4-Mode Seals)
+          this.voices = Array.from({ length: 24 }, () => ({
+            active: false,
+            type: 0, // 0 = Kelvin-wave soliton, 1 = 4-mode semaphore seal
+            t: 0.0,
+            dur: 1.0,
+            fA: 164.8,
+            fB: 123.6,
+            panStart: 0.0,
+            panEnd: 0.0,
+            spin: 0.5,
+            chiRatio: 1.4983,
+            modeIdx: 0,
+            level: 0.2,
+            shimPhaseA1: 0, shimPrevA1: 0,
+            shimPhaseA2: 0, shimPrevA2: 0,
+            shimPhaseB1: 0, shimPrevB1: 0,
+            shimPhaseB2: 0, shimPrevB2: 0,
+            noiseHpf: this.makeBiquad(),
+            noiseLpf: this.makeBiquad(),
+            resA: [this.makeResonz(), this.makeResonz(), this.makeResonz()],
+            resB: [this.makeResonz(), this.makeResonz(), this.makeResonz()],
+            sealRes: [this.makeResonz(), this.makeResonz(), this.makeResonz(), this.makeResonz()],
+            apLpf: this.makeBiquad(),
+            outHpf1: this.makeBiquad(),
+            dc: { x1: 0, y1: 0 }
+          }));
+
+          // Spatial Diffusion & Hadamard 2x2 Cavern FDN Buffers
+          this.lowerSendHpf160L = this.makeBiquad();
+          this.lowerSendHpf160R = this.makeBiquad();
+          this.lowerSendHpf190L = this.makeBiquad();
+          this.lowerSendHpf190R = this.makeBiquad();
+
+          // Chamber early diffusion
+          this.chamPreL = this.makeDelay(Math.ceil(sr * 0.05));
+          this.chamPreR = this.makeDelay(Math.ceil(sr * 0.05));
+          this.chamPreSamps = Math.max(1, Math.round(sr * 0.019));
+          this.chamLpfL = this.makeBiquad(); this.chamLpfR = this.makeBiquad();
+          this.chamHpfL = this.makeBiquad(); this.chamHpfR = this.makeBiquad();
+          this.chamOutLpfL = this.makeBiquad(); this.chamOutLpfR = this.makeBiquad();
+          const chamPairs = [[0.0137, 0.0149], [0.0211, 0.0227], [0.0293, 0.0311], [0.0379, 0.0401]];
+          this.chamApL = chamPairs.map(p => this.makeAllpass(p[0], 0.26));
+          this.chamApR = chamPairs.map(p => this.makeAllpass(p[1], 0.26));
+
+          // Cavern Hadamard 2x2 FDN
+          this.cavPreL = this.makeDelay(Math.ceil(sr * 0.09));
+          this.cavPreR = this.makeDelay(Math.ceil(sr * 0.09));
+          this.cavPreSamps = Math.max(1, Math.round(sr * 0.041));
+          this.cavInLpfL = this.makeBiquad(); this.cavInLpfR = this.makeBiquad();
+          this.cavInHpfL = this.makeBiquad(); this.cavInHpfR = this.makeBiquad();
+          const cavPairs = [[0.0173, 0.0211], [0.0281, 0.0337], [0.0419, 0.0487]];
+          this.cavApL = cavPairs.map(p => this.makeAllpass(p[0], 0.38));
+          this.cavApR = cavPairs.map(p => this.makeAllpass(p[1], 0.38));
+
+          this.tankBufL = new Float32Array(Math.ceil(sr * 0.16));
+          this.tankBufR = new Float32Array(Math.ceil(sr * 0.16));
+          this.tankIdx = 0;
+          this.tankLen = this.tankBufL.length;
+          this.fbL = 0.0; this.fbR = 0.0;
+          this.lfoPhaseL = 0.0; this.lfoPhaseR = 1.5;
+          this.cavTankHpfL = this.makeBiquad(); this.cavTankHpfR = this.makeBiquad();
+          this.cavTankLpfL = this.makeBiquad(); this.cavTankLpfR = this.makeBiquad();
+          this.cavDcL = { x1: 0, y1: 0 }; this.cavDcR = { x1: 0, y1: 0 };
+
+          // Master 24Hz HPF, protective envelope limiter & RMS meters
+          this.mastHpfL = this.makeBiquad(); this.mastHpfR = this.makeBiquad();
+          this.limGain = 1.0;
+          this.rmsSubLpf = this.makeBiquad();
+          this.rmsMidRes = this.makeResonz();
+          this.subEnv = 0.0; this.midEnv = 0.0; this.cavEnv = 0.0;
+          this.telemetryCounter = 0;
+          this.telemetryStep = Math.max(256, Math.round(sr / 20));
+
+          // Static filter initialization
+          this.setBiquadHPF(this.subNoiseHpf, 55.0, 0.7071);
+          this.setBiquadLPF(this.subNoiseLpf, 320.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf160L, 160.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf160R, 160.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf190L, 190.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf190R, 190.0, 0.7071);
+          this.setBiquadLPF(this.chamLpfL, 3400.0, 0.7071);
+          this.setBiquadLPF(this.chamLpfR, 3400.0, 0.7071);
+          this.setBiquadHPF(this.chamHpfL, 155.0, 0.7071);
+          this.setBiquadHPF(this.chamHpfR, 155.0, 0.7071);
+          this.setBiquadLPF(this.chamOutLpfL, 2800.0, 0.7071);
+          this.setBiquadLPF(this.chamOutLpfR, 2800.0, 0.7071);
+          this.setBiquadLPF(this.cavInLpfL, 4200.0, 0.7071);
+          this.setBiquadLPF(this.cavInLpfR, 4200.0, 0.7071);
+          this.setBiquadHPF(this.cavInHpfL, 130.0, 0.7071);
+          this.setBiquadHPF(this.cavInHpfR, 130.0, 0.7071);
+          this.setBiquadHPF(this.cavTankHpfL, 125.0, 0.7071);
+          this.setBiquadHPF(this.cavTankHpfR, 125.0, 0.7071);
+          this.setBiquadHPF(this.mastHpfL, 24.0, 0.7071);
+          this.setBiquadHPF(this.mastHpfR, 24.0, 0.7071);
+          this.setBiquadLPF(this.rmsSubLpf, 120.0, 0.7071);
+          this.setResonz(this.rmsMidRes, 900.0, 0.85);
+
+          for (let i = 0; i < 8; i++) {
+            const nd = this.oscNodes[i];
+            const hCut = nd.row === 0 ? 135.0 : 75.0;
+            const lCut = nd.row === 0 ? 4200.0 : 2100.0;
+            this.setBiquadHPF(nd.hpfL, hCut, 0.7071);
+            this.setBiquadHPF(nd.hpfR, hCut, 0.7071);
+            this.setBiquadLPF(nd.lpfL, lCut, 0.7071);
+            this.setBiquadLPF(nd.lpfR, lCut, 0.7071);
+          }
+
+          this.port.onmessage = (ev) => this.handleMessage(ev.data);
+        }
+
+        makeBiquad() {
+          return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 };
+        }
+
+        makeResonz() {
+          return { a0: 0.05, b1: 1.8, b2: 0.9, x1: 0, x2: 0, y1: 0, y2: 0 };
+        }
+
+        makeDelay(size) {
+          return { buf: new Float32Array(Math.max(4, size)), idx: 0, len: Math.max(4, size) };
+        }
+
+        makeAllpass(delaySec, decaySec) {
+          const dSamps = Math.max(2, Math.round(this.sr * delaySec));
+          const g = Math.pow(0.001, delaySec / Math.max(0.02, decaySec));
+          return { buf: new Float32Array(dSamps), idx: 0, len: dSamps, g: Math.min(0.88, g) };
+        }
+
+        setBiquadLPF(f, freq, q) {
+          const fc = Math.max(20.0, Math.min(this.sr * 0.44, freq));
+          const w0 = this.twoPi * fc * this.invSr;
+          const cosw = Math.cos(w0);
+          const alpha = Math.sin(w0) / (2.0 * q);
+          const invA0 = 1.0 / (1.0 + alpha);
+          f.b1 = (1.0 - cosw) * invA0;
+          f.b0 = f.b1 * 0.5;
+          f.b2 = f.b0;
+          f.a1 = (-2.0 * cosw) * invA0;
+          f.a2 = (1.0 - alpha) * invA0;
+        }
+
+        setBiquadHPF(f, freq, q) {
+          const fc = Math.max(18.0, Math.min(this.sr * 0.44, freq));
+          const w0 = this.twoPi * fc * this.invSr;
+          const cosw = Math.cos(w0);
+          const alpha = Math.sin(w0) / (2.0 * q);
+          const invA0 = 1.0 / (1.0 + alpha);
+          const onePlusCos = 1.0 + cosw;
+          f.b0 = (onePlusCos * 0.5) * invA0;
+          f.b1 = -onePlusCos * invA0;
+          f.b2 = f.b0;
+          f.a1 = (-2.0 * cosw) * invA0;
+          f.a2 = (1.0 - alpha) * invA0;
+        }
+
+        // Exact SuperCollider Resonz constant-peak-gain two-pole resonator
+        setResonz(r, freq, rq) {
+          const fc = Math.max(35.0, Math.min(this.sr * 0.44, freq));
+          const qv = Math.max(0.008, Math.min(1.4, rq));
+          const w = this.twoPi * fc * this.invSr;
+          const bw = w * qv;
+          const rad = Math.max(0.1, Math.min(0.9992, 1.0 - 0.5 * bw));
+          const rad2 = rad * rad;
+          const twoR = 2.0 * rad;
+          const cost = (twoR * Math.cos(w)) / (1.0 + rad2);
+          r.a0 = (1.0 - rad2) * 0.5;
+          r.b1 = twoR * cost;
+          r.b2 = rad2;
+        }
+
+        stepBiquad(f, x) {
+          const y = f.b0 * x + f.b1 * f.x1 + f.b2 * f.x2 - f.a1 * f.y1 - f.a2 * f.y2;
+          f.x2 = f.x1; f.x1 = x;
+          f.y2 = f.y1; f.y1 = y;
+          return y;
+        }
+
+        stepResonz(r, x) {
+          const y = r.a0 * (x - r.x2) + r.b1 * r.y1 - r.b2 * r.y2;
+          r.x2 = r.x1; r.x1 = x;
+          r.y2 = r.y1; r.y1 = y;
+          return y;
+        }
+
+        stepDC(dc, x) {
+          const y = x - dc.x1 + 0.996 * dc.y1;
+          dc.x1 = x; dc.y1 = y;
+          return y;
+        }
+
+        stepDelay(d, x, delaySamps) {
+          d.buf[d.idx] = x;
+          let rIdx = d.idx - delaySamps;
+          if (rIdx < 0) rIdx += d.len;
+          const out = d.buf[rIdx];
+          d.idx++;
+          if (d.idx >= d.len) d.idx = 0;
+          return out;
+        }
+
+        stepAllpass(ap, x) {
+          const delayed = ap.buf[ap.idx];
+          const v = x + ap.g * delayed;
+          ap.buf[ap.idx] = v;
+          ap.idx++;
+          if (ap.idx >= ap.len) ap.idx = 0;
+          return delayed - ap.g * v;
+        }
+
+        whiteNoise() {
+          let x = this.rngState | 0;
+          x ^= x << 13;
+          x ^= x >>> 17;
+          x ^= x << 5;
+          this.rngState = x;
+          return (x | 0) * 4.656612873077393e-10;
+        }
+
+        pinkNoise() {
+          const w = this.whiteNoise();
+          this.pk0 = 0.99886 * this.pk0 + w * 0.0555179;
+          this.pk1 = 0.99332 * this.pk1 + w * 0.0750759;
+          this.pk2 = 0.96900 * this.pk2 + w * 0.1538520;
+          this.pk3 = 0.86650 * this.pk3 + w * 0.3104856;
+          this.pk4 = 0.55000 * this.pk4 + w * 0.5329522;
+          this.pk5 = -0.7616 * this.pk5 - w * 0.0168980;
+          const out = (this.pk0 + this.pk1 + this.pk2 + this.pk3 + this.pk4 + this.pk5 + this.pk6 + w * 0.5362) * 0.11;
+          this.pk6 = w * 0.115926;
+          return out;
+        }
+
+        resetVoiceFilters(v) {
+          const clear = (f) => { f.x1 = 0; f.x2 = 0; f.y1 = 0; f.y2 = 0; };
+          clear(v.noiseHpf); clear(v.noiseLpf); clear(v.apLpf); clear(v.outHpf1);
+          v.resA.forEach(clear); v.resB.forEach(clear); v.sealRes.forEach(clear);
+          v.dc.x1 = 0; v.dc.y1 = 0;
+          v.shimPhaseA1 = 0; v.shimPrevA1 = 0;
+          v.shimPhaseA2 = 0; v.shimPrevA2 = 0;
+          v.shimPhaseB1 = 0; v.shimPrevB1 = 0;
+          v.shimPhaseB2 = 0; v.shimPrevB2 = 0;
+        }
+
+        allocVoice() {
+          for (let i = 0; i < 24; i++) {
+            if (!this.voices[i].active) return this.voices[i];
+          }
+          let oldest = this.voices[0];
+          for (let i = 1; i < 24; i++) {
+            if (this.voices[i].t > oldest.t) oldest = this.voices[i];
+          }
+          return oldest;
+        }
+
+        handleMessage(msg) {
+          if (!msg) return;
+          if (msg.type === 'sync') {
+            const p = msg.plants;
+            for (let i = 0; i < 8; i++) {
+              const nd = this.oscNodes[i];
+              const off = i * 6;
+              nd.spinTgt    = p[off + 0];
+              nd.energyTgt  = p[off + 1];
+              nd.pulseTgt   = p[off + 2];
+              nd.weightTgt  = p[off + 3];
+              nd.ratioTgt   = p[off + 4];
+              nd.modGlowTgt = p[off + 5];
+            }
+            const m = msg.meta;
+            this.orderRTgt      = m[0];
+            this.torsionTgt     = m[1];
+            this.cryoTgt        = m[2];
+            this.upperGainTgt   = m[3];
+            this.lowerGainTgt   = m[4];
+            this.solitonGainTgt = m[5];
+            this.cavernGainTgt  = m[6];
+          } else if (msg.type === 'soliton') {
+            const v = this.allocVoice();
+            this.resetVoiceFilters(v);
+            v.active = true;
+            v.type = 0;
+            v.t = 0.0;
+            v.dur = Math.max(0.68, Math.min(2.40, msg.travelSec * 1.65));
+            v.fA = Math.max(72.0, Math.min(1500.0, msg.fStart));
+            v.fB = Math.max(72.0, Math.min(1500.0, msg.fEnd));
+            v.panStart = Math.max(-0.88, Math.min(0.88, msg.panStart));
+            v.panEnd   = Math.max(-0.88, Math.min(0.88, msg.panEnd));
+            v.spin = Math.max(0.04, Math.min(1.15, msg.spin));
+            v.chiRatio = msg.chi >= 0 ? 1.4983 : 1.4142;
+            v.level = msg.level;
+
+            // Lowered from 165 Hz / double-145 Hz HPF to 88 Hz / single-90 Hz HPF to restore fundamental chest
+            this.setBiquadHPF(v.noiseHpf, 88.0, 0.7071);
+            this.setBiquadLPF(v.noiseLpf, 2250.0, 0.7071);
+            this.setBiquadHPF(v.outHpf1, 90.0, 0.64);
+
+            // True E2/F2 pitch floor (72 Hz instead of 120 Hz) + fuller fundamental rq (0.045) for dark body
+            const mRatiosA = [1.0, 1.4983, 2.1189];
+            const mRatiosB = [1.0, v.chiRatio, 2.1189];
+            const modeRqs  = [0.045, 0.033, 0.027];
+            for (let k = 0; k < 3; k++) {
+              this.setResonz(v.resA[k], Math.max(72.0, Math.min(4600.0, v.fA * mRatiosA[k])), modeRqs[k]);
+              this.setResonz(v.resB[k], Math.max(72.0, Math.min(4600.0, v.fB * mRatiosB[k])), modeRqs[k]);
+            }
+            this.setBiquadLPF(v.apLpf, 285.0, 0.7071);
+          } else if (msg.type === 'seal') {
+            const v = this.allocVoice();
+            this.resetVoiceFilters(v);
+            v.active = true;
+            v.type = 1;
+            v.t = 0.0;
+            v.dur = Math.max(1.1, Math.min(2.8, msg.durSec || 1.35));
+            v.fA = Math.max(65.0, Math.min(1100.0, msg.freq));
+            v.modeIdx = msg.mode | 0;
+            v.panStart = Math.max(-0.85, Math.min(0.85, msg.pan));
+            v.level = msg.level || 0.28;
+
+            this.setBiquadHPF(v.noiseHpf, 125.0, 0.7071);
+            this.setBiquadLPF(v.noiseLpf, 1800.0, 0.7071);
+            this.setBiquadHPF(v.outHpf1, 120.0, 0.7071);
+            this.setBiquadLPF(v.apLpf, 2100.0, 0.7071);
+            const sRatios = [1.0, 1.0667, 1.4983, 2.1189];
+            for (let k = 0; k < 4; k++) {
+              const rMult = sRatios[k] * (1.0 + ((v.modeIdx % 3) * 0.012 * k));
+              this.setResonz(v.sealRes[k], Math.max(105.0, Math.min(3800.0, v.fA * rMult)), 0.025);
+            }
+          }
+        }
+
+        process(inputs, outputs) {
+          const out = outputs[0];
+          if (!out || out.length < 2) return true;
+          const outL = out[0];
+          const outR = out[1];
+          const nFrames = outL.length;
+          const sr = this.sr;
+          const invSr = this.invSr;
+          const twoPi = this.twoPi;
+
+          const lagFast = 1.0 - Math.exp(-1.0 / (0.06 * sr));
+          const lagMed  = 1.0 - Math.exp(-1.0 / (0.12 * sr));
+          const lagSlow = 1.0 - Math.exp(-1.0 / (0.35 * sr));
+          const dustA   = Math.exp(-1.0 / (0.004 * sr));
+          const dustB   = Math.exp(-1.0 / (0.045 * sr));
+          const rmsAtt  = 1.0 - Math.exp(-1.0 / (0.015 * sr));
+          const rmsRel  = 1.0 - Math.exp(-1.0 / (0.14 * sr));
+          const limAtt  = 1.0 - Math.exp(-1.0 / (0.002 * sr));
+          const limRel  = 1.0 - Math.exp(-1.0 / (0.060 * sr));
+
+          for (let s = 0; s < nFrames; s++) {
+            // 1. Parameter smoothing
+            this.orderR       += (this.orderRTgt - this.orderR) * lagSlow;
+            this.torsionSemis += (this.torsionTgt - this.torsionSemis) * lagMed;
+            this.cryo         += (this.cryoTgt - this.cryo) * lagSlow;
+            this.upperGain    += (this.upperGainTgt - this.upperGain) * lagFast;
+            this.lowerGain    += (this.lowerGainTgt - this.lowerGain) * lagFast;
+            this.solitonGain  += (this.solitonGainTgt - this.solitonGain) * lagFast;
+            this.cavernGain   += (this.cavernGainTgt - this.cavernGain) * lagFast;
+
+            // Control-rate filter refresh every 32 samples
+            if ((s & 31) === 0) {
+              const subFreq = 41.2034 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0);
+              const subRq = Math.max(0.025, 0.08 - this.cryo * 0.04);
+              this.setResonz(this.subRes1, Math.max(60.0, Math.min(400.0, subFreq * 2.0)), subRq);
+              this.setResonz(this.subRes2, Math.max(60.0, Math.min(400.0, subFreq * 3.0)), subRq);
+              const subLpfCut = 185.0 + this.orderR * 140.0;
+              this.setBiquadLPF(this.subOutLpfL, subLpfCut, 0.7071);
+              this.setBiquadLPF(this.subOutLpfR, subLpfCut, 0.7071);
+              this.setBiquadLPF(this.cavTankLpfL, 2400.0 + this.cryo * 1400.0, 0.7071);
+              this.setBiquadLPF(this.cavTankLpfR, 2400.0 + this.cryo * 1400.0, 0.7071);
+
+              for (let i = 0; i < 8; i++) {
+                const nd = this.oscNodes[i];
+                const f0 = Math.max(55.0, Math.min(1600.0, 82.4069 * nd.ratio));
+                const pingF = Math.max(120.0, Math.min(5400.0, f0 * (2.0 + nd.pulse * 0.12)));
+                const pingQ = Math.max(0.020, Math.min(0.08, 0.055 - nd.modGlow * 0.015));
+                this.setResonz(nd.pingRes, pingF, pingQ);
+
+                const throatF = Math.max(140.0, Math.min(4800.0, f0 * (1.6 + nd.energy * 2.2 + nd.pulse * 0.45)));
+                this.setResonz(nd.formResL, throatF, 0.36);
+                this.setResonz(nd.formResR, throatF, 0.36);
+              }
+
+              for (let vIdx = 0; vIdx < 24; vIdx++) {
+                const v = this.voices[vIdx];
+                if (v.active && v.type === 0) {
+                  const prog = Math.min(1.0, v.t / v.dur);
+                  const bell = Math.sin(Math.PI * prog);
+                  const bellSq = bell * bell;
+                  const shape = 0.28 * bell + 0.72 * bellSq;
+                  const ap = Math.max(240.0, Math.min(2950.0, 280.0 + shape * (860.0 + v.spin * 900.0)));
+                  this.setBiquadLPF(v.apLpf, ap, 0.7071);
+                }
+              }
+            }
+
+            const pNoise = this.pinkNoise();
+
+            // 2. Sub-Harmonic Floor (E1 41.2 Hz + B1 61.8 Hz + Soil/Substrate Resonators)
+            const fundE1 = 41.2034 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0);
+            this.subPhaseE1 += twoPi * fundE1 * invSr;
+            if (this.subPhaseE1 >= twoPi) this.subPhaseE1 -= twoPi;
+            const subSine = Math.sin(this.subPhaseE1) * (0.48 + this.orderR * 0.30);
+
+            const fbB1 = 0.35 + (1.0 - this.orderR) * 0.45;
+            const fB1 = fundE1 * 1.4983;
+            this.b1PhaseL += twoPi * (fB1 - 0.14) * invSr;
+            if (this.b1PhaseL >= twoPi) this.b1PhaseL -= twoPi;
+            const b1L = Math.sin(this.b1PhaseL + fbB1 * this.b1PrevL);
+            this.b1PrevL = b1L;
+
+            this.b1PhaseR += twoPi * (fB1 + 0.14) * invSr;
+            if (this.b1PhaseR >= twoPi) this.b1PhaseR -= twoPi;
+            const b1R = Math.sin(this.b1PhaseR + fbB1 * this.b1PrevR);
+            this.b1PrevR = b1R;
+
+            const filtSubN = this.stepBiquad(this.subNoiseLpf, this.stepBiquad(this.subNoiseHpf, pNoise * 0.16));
+            const subRes = (this.stepResonz(this.subRes1, filtSubN) + this.stepResonz(this.subRes2, filtSubN)) * 1.1;
+
+            let subL = Math.tanh(subSine + b1L * 0.34 + subRes);
+            let subR = Math.tanh(subSine + b1R * 0.34 + subRes);
+            subL = this.stepDC(this.subDcL, this.stepBiquad(this.subOutLpfL, subL)) * 0.42;
+            subR = this.stepDC(this.subDcR, this.stepBiquad(this.subOutLpfR, subR)) * 0.42;
+
+            let upperBusL = 0.0, upperBusR = 0.0;
+            let lowerBusL = subL, lowerBusR = subR;
+
+            // 3. 8 Persistent Relativistic Vortex Oscillators
+            for (let i = 0; i < 8; i++) {
+              const nd = this.oscNodes[i];
+              nd.spin    += (nd.spinTgt - nd.spin) * lagFast;
+              nd.energy  += (nd.energyTgt - nd.energy) * lagFast;
+              nd.pulse   += (nd.pulseTgt - nd.pulse) * lagFast;
+              nd.weight  += (nd.weightTgt - nd.weight) * lagMed;
+              nd.ratio   += (nd.ratioTgt - nd.ratio) * lagMed;
+              nd.modGlow += (nd.modGlowTgt - nd.modGlow) * lagFast;
+
+              const harmTgt = nd.spin >= 0.0 ? 1.4983 : 1.4142;
+              nd.harmRatio += (harmTgt - nd.harmRatio) * lagMed;
+
+              const spinMag = Math.max(0.04, Math.min(1.2, Math.abs(nd.spin)));
+              const f0 = Math.max(55.0, Math.min(1600.0, 82.4069 * nd.ratio));
+              const modIdx = (0.28 + nd.energy * 1.35 + nd.modGlow * 0.85) * (0.55 + spinMag * 0.65);
+
+              const modFreq = Math.max(55.0, Math.min(6500.0, f0 * nd.harmRatio));
+              const modFb = Math.max(0.10, Math.min(0.68, 0.22 + nd.energy * 0.36));
+              nd.modPhase += twoPi * modFreq * invSr;
+              if (nd.modPhase >= twoPi) nd.modPhase -= twoPi;
+              const modOut = Math.sin(nd.modPhase + modFb * nd.modPrev);
+              nd.modPrev = 0.5 * (modOut + nd.modPrev);
+
+              const pm = modOut * modIdx;
+              nd.carPhaseL += twoPi * (f0 + nd.spin * 0.35) * invSr;
+              if (nd.carPhaseL >= twoPi) nd.carPhaseL -= twoPi;
+              nd.carPhaseR += twoPi * (f0 - nd.spin * 0.35) * invSr;
+              if (nd.carPhaseR >= twoPi) nd.carPhaseR -= twoPi;
+
+              const carL = Math.sin(nd.carPhaseL + pm);
+              const carR = Math.sin(nd.carPhaseR + pm);
+
+              // Stochastic Poisson micro-impulse resonator (Dust + Decay2)
+              const dustProb = (0.6 + spinMag * 4.5) * invSr;
+              if ((this.whiteNoise() * 0.5 + 0.5) < dustProb) {
+                nd.dustEnvA += 1.0;
+                nd.dustEnvB += 1.0;
+              }
+              nd.dustEnvA *= dustA;
+              nd.dustEnvB *= dustB;
+              const dustBurst = Math.max(0.0, nd.dustEnvB - nd.dustEnvA) * pNoise * 0.24;
+              const ping = this.stepResonz(nd.pingRes, dustBurst + (carL + carR) * 0.06) * 2.2;
+
+              const formL = this.stepResonz(nd.formResL, Math.tanh(carL * 1.10)) * 1.25;
+              const formR = this.stepResonz(nd.formResR, Math.tanh(carR * 1.10)) * 1.25;
+
+              const envScale = 0.42 + nd.energy * 0.30;
+              const carGain = 0.46 + nd.pulse * 0.14;
+              let sigL = (carL * carGain + formL + ping) * envScale;
+              let sigR = (carR * carGain + formR + ping) * envScale;
+
+              sigL = this.stepBiquad(nd.lpfL, this.stepBiquad(nd.hpfL, Math.tanh(sigL * 0.78)));
+              sigR = this.stepBiquad(nd.lpfR, this.stepBiquad(nd.hpfR, Math.tanh(sigR * 0.78)));
+              sigL = this.stepDC(nd.dcL, sigL);
+              sigR = this.stepDC(nd.dcR, sigR);
+
+              const angPan = (nd.pan + 1.0) * (Math.PI * 0.25);
+              const wGain = nd.weight * 0.17;
+              const pL = sigL * Math.cos(angPan) * wGain;
+              const pR = sigR * Math.sin(angPan) * wGain;
+
+              if (nd.row === 0) {
+                upperBusL += pL; upperBusR += pR;
+              } else {
+                lowerBusL += pL; lowerBusR += pR;
+              }
+            }
+
+            // 4. Polyphonic Warm Classic Resonz Solitons & 4-Mode Semaphore Seals
+            let solBusL = 0.0, solBusR = 0.0;
+            let sealBusL = 0.0, sealBusR = 0.0;
+
+            for (let vIdx = 0; vIdx < 24; vIdx++) {
+              const v = this.voices[vIdx];
+              if (!v.active) continue;
+
+              v.t += invSr;
+              if (v.t >= v.dur) {
+                v.active = false;
+                continue;
+              }
+
+              const prog = v.t / v.dur;
+              if (v.type === 0) {
+                // Classic gentle Kelvin-wave wake envelope
+                let env = 0.0;
+                if (prog < 0.32) {
+                  const u = prog / 0.32;
+                  env = 0.85 * Math.pow(u, 0.68);
+                } else if (prog < 0.58) {
+                  const u = (prog - 0.32) / 0.26;
+                  env = 0.85 + 0.15 * u;
+                } else {
+                  const u = (prog - 0.58) / 0.42;
+                  env = Math.pow(1.0 - u, 2.2);
+                }
+                const bell = Math.sin(Math.PI * prog);
+                const bellSq = bell * bell;
+
+                // Veiled pink-noise breath + subtle cross-endpoint ghostly shimmer
+                const air = this.stepBiquad(v.noiseLpf, this.stepBiquad(v.noiseHpf, pNoise * 0.24)) * (0.44 + 0.56 * bell);
+                const fb = 0.24 + v.spin * 0.26;
+
+                v.shimPhaseA1 += twoPi * v.fA * invSr;
+                if (v.shimPhaseA1 >= twoPi) v.shimPhaseA1 -= twoPi;
+                const sA1 = Math.sin(v.shimPhaseA1 + fb * v.shimPrevA1); v.shimPrevA1 = sA1;
+
+                v.shimPhaseA2 += twoPi * (v.fA * 1.4983) * invSr;
+                if (v.shimPhaseA2 >= twoPi) v.shimPhaseA2 -= twoPi;
+                const sA2 = Math.sin(v.shimPhaseA2 + fb * v.shimPrevA2); v.shimPrevA2 = sA2;
+
+                v.shimPhaseB1 += twoPi * v.fB * invSr;
+                if (v.shimPhaseB1 >= twoPi) v.shimPhaseB1 -= twoPi;
+                const sB1 = Math.sin(v.shimPhaseB1 + fb * v.shimPrevB1); v.shimPrevB1 = sB1;
+
+                v.shimPhaseB2 += twoPi * (v.fB * v.chiRatio) * invSr;
+                if (v.shimPhaseB2 >= twoPi) v.shimPhaseB2 -= twoPi;
+                const sB2 = Math.sin(v.shimPhaseB2 + fb * v.shimPrevB2); v.shimPrevB2 = sB2;
+
+                const inA = air + (sA1 + sA2) * 0.088 + sB1 * 0.024;
+                const inB = air + (sB1 + sB2) * 0.088 + sA1 * 0.024;
+
+                // Weighted toward fundamental chest (2.35 : 1.45 : 0.92) to cure hollowness while staying velvety
+                const mA = this.stepResonz(v.resA[0], inA) * 2.35 +
+                           this.stepResonz(v.resA[1], inA) * 1.45 +
+                           this.stepResonz(v.resA[2], inA) * 0.92;
+                const mB = this.stepResonz(v.resB[0], inB) * 2.35 +
+                           this.stepResonz(v.resB[1], inB) * 1.45 +
+                           this.stepResonz(v.resB[2], inB) * 0.92;
+
+                const xfade = Math.min(1.0, prog / 0.82);
+                const morph = mA * (1.0 - xfade) + mB * xfade;
+                let sig = this.stepBiquad(v.apLpf, Math.tanh(morph * 1.44));
+                sig = this.stepBiquad(v.outHpf1, sig) * 1.28 * env;
+                sig = this.stepDC(v.dc, sig) * v.level;
+
+                const panNow = v.panStart + (v.panEnd - v.panStart) * prog;
+                const pAng = (panNow + 1.0) * (Math.PI * 0.25);
+                solBusL += sig * Math.cos(pAng);
+                solBusR += sig * Math.sin(pAng);
+              } else {
+                // 4-Mode Stone/Bronze Semaphore Seal
+                let env = 0.0;
+                const attFrac = Math.min(0.35, 0.24 / v.dur);
+                if (prog < attFrac) {
+                  env = 0.90 * Math.pow(prog / attFrac, 0.7);
+                } else {
+                  const u = (prog - attFrac) / (1.0 - attFrac);
+                  env = 0.90 * Math.pow(1.0 - u, 2.3);
+                }
+                const detune = 1.0 + (((v.modeIdx % 5) - 2.0) * 0.0045);
+                v.shimPhaseA1 += twoPi * v.fA * invSr;
+                if (v.shimPhaseA1 >= twoPi) v.shimPhaseA1 -= twoPi;
+                const s1 = Math.sin(v.shimPhaseA1 + 0.30 * v.shimPrevA1); v.shimPrevA1 = s1;
+
+                v.shimPhaseA2 += twoPi * (v.fA * 1.4983 * detune) * invSr;
+                if (v.shimPhaseA2 >= twoPi) v.shimPhaseA2 -= twoPi;
+                const s2 = Math.sin(v.shimPhaseA2 + 0.30 * v.shimPrevA2); v.shimPrevA2 = s2;
+
+                const exc = this.stepBiquad(v.noiseLpf, this.stepBiquad(v.noiseHpf, pNoise * 0.16)) + (s1 + s2) * 0.09;
+                const modes = this.stepResonz(v.sealRes[0], exc) * 2.0 +
+                              this.stepResonz(v.sealRes[1], exc) * 1.3 +
+                              this.stepResonz(v.sealRes[2], exc) * 1.6 +
+                              this.stepResonz(v.sealRes[3], exc) * 1.1;
+
+                let sig = this.stepBiquad(v.apLpf, this.stepBiquad(v.outHpf1, Math.tanh(modes * 1.28))) * env;
+                sig = this.stepDC(v.dc, sig) * v.level;
+                const pAng = (v.panStart + 1.0) * (Math.PI * 0.25);
+                sealBusL += sig * Math.cos(pAng);
+                sealBusR += sig * Math.sin(pAng);
+              }
+            }
+
+            // 5. Spatial Conditioning, Chamber Diffusion & Cavern-Tamed Hadamard 2x2 FDN
+            const upL = upperBusL * this.upperGain;
+            const upR = upperBusR * this.upperGain;
+            const loL = lowerBusL * this.lowerGain;
+            const loR = lowerBusR * this.lowerGain;
+            const soL = solBusL * this.solitonGain;
+            const soR = solBusR * this.solitonGain;
+            const seL = sealBusL * this.solitonGain;
+            const seR = sealBusR * this.solitonGain;
+
+            const solDryScale = 0.48 - this.cavernGain * 0.10;
+            const solChamSend = 0.35 - this.cavernGain * 0.06;
+            const solCavSend  = 0.56 / (1.0 + this.cavernGain * 0.75);
+
+            const dryL = (upL + loL + soL * solDryScale + seL * 0.45) * 0.72;
+            const dryR = (upR + loR + soR * solDryScale + seR * 0.45) * 0.72;
+
+            const lo160L = this.stepBiquad(this.lowerSendHpf160L, loL);
+            const lo160R = this.stepBiquad(this.lowerSendHpf160R, loR);
+            const lo190L = this.stepBiquad(this.lowerSendHpf190L, loL);
+            const lo190R = this.stepBiquad(this.lowerSendHpf190R, loR);
+
+            // Chamber diffuser
+            let chL = this.stepDelay(this.chamPreL, upL * 0.24 + lo160L * 0.14 + soL * solChamSend + seL * 0.36, this.chamPreSamps);
+            let chR = this.stepDelay(this.chamPreR, upR * 0.24 + lo160R * 0.14 + soR * solChamSend + seR * 0.36, this.chamPreSamps);
+            chL = this.stepBiquad(this.chamHpfL, this.stepBiquad(this.chamLpfL, chL));
+            chR = this.stepBiquad(this.chamHpfR, this.stepBiquad(this.chamLpfR, chR));
+            for (let k = 0; k < 4; k++) {
+              chL = this.stepAllpass(this.chamApL[k], chL);
+              chR = this.stepAllpass(this.chamApR[k], chR);
+            }
+            chL = this.stepBiquad(this.chamOutLpfL, chL) * 0.28;
+            chR = this.stepBiquad(this.chamOutLpfR, chR) * 0.28;
+
+            // Cavern Hadamard 2x2 FDN
+            let cvPreL = this.stepBiquad(this.cavInHpfL, this.stepBiquad(this.cavInLpfL, upL * 0.40 + lo190L * 0.22 + soL * solCavSend + seL * 0.72));
+            let cvPreR = this.stepBiquad(this.cavInHpfR, this.stepBiquad(this.cavInLpfR, upR * 0.40 + lo190R * 0.22 + soR * solCavSend + seR * 0.72));
+            cvPreL = this.stepDelay(this.cavPreL, cvPreL, this.cavPreSamps);
+            cvPreR = this.stepDelay(this.cavPreR, cvPreR, this.cavPreSamps);
+            for (let k = 0; k < 3; k++) {
+              cvPreL = this.stepAllpass(this.cavApL[k], cvPreL);
+              cvPreR = this.stepAllpass(this.cavApR[k], cvPreR);
+            }
+
+            const fbAmt = Math.min(0.91, 0.84 + this.cryo * 0.06);
+            this.tankBufL[this.tankIdx] = cvPreL + this.fbL * fbAmt;
+            this.tankBufR[this.tankIdx] = cvPreR + this.fbR * fbAmt;
+
+            this.lfoPhaseL += twoPi * 0.09 * invSr;
+            if (this.lfoPhaseL >= twoPi) this.lfoPhaseL -= twoPi;
+            this.lfoPhaseR += twoPi * 0.11 * invSr;
+            if (this.lfoPhaseR >= twoPi) this.lfoPhaseR -= twoPi;
+
+            const dTimeL = (0.0743 + Math.sin(this.lfoPhaseL) * 0.0012) * sr;
+            const dTimeR = (0.0929 + Math.sin(this.lfoPhaseR) * 0.0012) * sr;
+
+            const readFrac = (buf, len, wIdx, dSamps) => {
+              let pos = wIdx - dSamps;
+              while (pos < 0) pos += len;
+              const i0 = pos | 0;
+              const frac = pos - i0;
+              const i1 = (i0 + 1) % len;
+              return buf[i0] * (1.0 - frac) + buf[i1] * frac;
+            };
+
+            const tOutL = readFrac(this.tankBufL, this.tankLen, this.tankIdx, dTimeL);
+            const tOutR = readFrac(this.tankBufR, this.tankLen, this.tankIdx, dTimeR);
+            this.tankIdx++;
+            if (this.tankIdx >= this.tankLen) this.tankIdx = 0;
+
+            // Orthogonal Hadamard 2x2 rotation
+            const rotL = (tOutL + tOutR) * 0.70710678;
+            const rotR = (tOutL - tOutR) * 0.70710678;
+            let wetL = this.stepBiquad(this.cavTankLpfL, this.stepBiquad(this.cavTankHpfL, rotL));
+            let wetR = this.stepBiquad(this.cavTankLpfR, this.stepBiquad(this.cavTankHpfR, rotR));
+            wetL = Math.tanh(this.stepDC(this.cavDcL, wetL) * 1.12);
+            wetR = Math.tanh(this.stepDC(this.cavDcR, wetR) * 1.12);
+            this.fbL = Number.isFinite(wetL) ? wetL : 0.0;
+            this.fbR = Number.isFinite(wetR) ? wetR : 0.0;
+
+            const cavOutGain = this.cavernGain * 1.30;
+            const cavL = this.fbL * cavOutGain;
+            const cavR = this.fbR * cavOutGain;
+
+            // 6. Master Bus Sum, Protective Limiter & 20 Hz RMS Telemetry
+            let mL = this.stepBiquad(this.mastHpfL, (dryL + chL + cavL) * 0.84);
+            let mR = this.stepBiquad(this.mastHpfR, (dryR + chR + cavR) * 0.84);
+
+            const peak = Math.max(Math.abs(mL), Math.abs(mR));
+            const targetLim = peak > 0.92 ? (0.92 / peak) : 1.0;
+            if (targetLim < this.limGain) {
+              this.limGain += (targetLim - this.limGain) * limAtt;
+            } else {
+              this.limGain += (targetLim - this.limGain) * limRel;
+            }
+            mL *= this.limGain;
+            mR *= this.limGain;
+
+            outL[s] = Number.isFinite(mL) ? mL : 0.0;
+            outR[s] = Number.isFinite(mR) ? mR : 0.0;
+
+            // RMS Envelope Followers
+            const mono = (outL[s] + outR[s]) * 0.5;
+            const subAbs = Math.abs(this.stepBiquad(this.rmsSubLpf, mono));
+            const midAbs = Math.abs(this.stepResonz(this.rmsMidRes, mono));
+            const cavAbs = (Math.abs(cavL) + Math.abs(cavR)) * 0.5;
+
+            this.subEnv += (subAbs - this.subEnv) * (subAbs > this.subEnv ? rmsAtt : rmsRel);
+            this.midEnv += (midAbs - this.midEnv) * (midAbs > this.midEnv ? rmsAtt : rmsRel);
+            this.cavEnv += (cavAbs - this.cavEnv) * (cavAbs > this.cavEnv ? rmsAtt : rmsRel);
+
+            this.telemetryCounter++;
+            if (this.telemetryCounter >= this.telemetryStep) {
+              this.telemetryCounter = 0;
+              this.port.postMessage({
+                subRms: this.subEnv,
+                midRms: this.midEnv,
+                cavernRms: this.cavEnv
+              });
+            }
+          }
+          return true;
+        }
+      }
+      registerProcessor('ergospheric-wavefield-processor', ErgosphericWavefieldProcessor);
+    `;
+
+    const audioEngine = {
+      ctx: null,
+      node: null,
+      running: false,
+      initializing: false,
+      plantsBuf: new Float32Array(48),
+      metaBuf: new Float32Array(7)
+    };
+
+    async function toggleAudioDSP() {
+      if (audioEngine.initializing) return;
+
+      if (!audioEngine.ctx) {
+        audioEngine.initializing = true;
+        updateAudioStatusUI('INITIALIZING WORKLET...', 'amber');
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          const ctx = new AudioCtx({ latencyHint: 'interactive' });
+
+          let loaded = false;
+          try {
+            const blob = new Blob([WORKLET_PROCESSOR_SOURCE], { type: 'application/javascript' });
+            const url = URL.createObjectURL(blob);
+            await ctx.audioWorklet.addModule(url);
+            URL.revokeObjectURL(url);
+            loaded = true;
+          } catch (_) {
+            const dataUrl = 'data:text/javascript;charset=utf-8,' + encodeURIComponent(WORKLET_PROCESSOR_SOURCE);
+            await ctx.audioWorklet.addModule(dataUrl);
+            loaded = true;
+          }
+
+          if (loaded) {
+            const node = new AudioWorkletNode(ctx, 'ergospheric-wavefield-processor', {
+              numberOfInputs: 0,
+              numberOfOutputs: 1,
+              outputChannelCount: [2]
+            });
+            node.port.onmessage = (ev) => {
+              if (ev.data) {
+                lattice.subRms = ev.data.subRms || 0.0;
+                lattice.midRms = ev.data.midRms || 0.0;
+                lattice.cavernRms = ev.data.cavernRms || 0.0;
+              }
+            };
+            node.connect(ctx.destination);
+            audioEngine.ctx = ctx;
+            audioEngine.node = node;
+          }
+
+          if (ctx.state === 'suspended') {
+            await ctx.resume();
+          }
+          audioEngine.running = true;
+          pushAudioSyncNow();
+          updateAudioStatusUI('DSP ONLINE (' + Math.round(ctx.sampleRate) + ' Hz)', 'emerald');
+        } catch (err) {
+          logTelemetryEvent('AudioWorklet Init Error', '#ef4444', 'Browser blocked AudioWorklet initialization: ' + err.message);
+          updateAudioStatusUI('DSP ERROR', 'rose');
+        } finally {
+          audioEngine.initializing = false;
+        }
+        return;
+      }
+
+      if (audioEngine.ctx.state === 'running') {
+        await audioEngine.ctx.suspend();
+        audioEngine.running = false;
+        lattice.subRms = 0.0;
+        lattice.midRms = 0.0;
+        lattice.cavernRms = 0.0;
+        updateAudioStatusUI('DSP SUSPENDED (60 FPS FIELD LIVE)', 'amber');
+      } else {
+        await audioEngine.ctx.resume();
+        audioEngine.running = true;
+        pushAudioSyncNow();
+        updateAudioStatusUI('DSP ONLINE (' + Math.round(audioEngine.ctx.sampleRate) + ' Hz)', 'emerald');
+      }
+    }
+
+    function pushAudioSyncNow() {
+      if (!audioEngine.running || !audioEngine.node) return;
+      const torsRatio = Math.pow(2.0, (state.torsion * 7.0) / 12.0);
+      const p = audioEngine.plantsBuf;
+      for (let i = 0; i < 8; i++) {
+        const nd = lattice.nodes[i];
+        const off = i * 6;
+        const modGlow = (nd.mods.shell > 0 ? 0.7 : 0.0) + ((nd.mods.impulse > 0 || nd.mods.impulseRecv > 0) ? 1.1 : 0.0);
+        p[off + 0] = nd.effSpin * nd.chi;
+        p[off + 1] = nd.energy;
+        p[off + 2] = Math.cos(nd.phase);
+        p[off + 3] = nd.weight;
+        p[off + 4] = nd.formRatio * torsRatio;
+        p[off + 5] = modGlow;
+      }
+      const m = audioEngine.metaBuf;
+      m[0] = lattice.orderR;
+      m[1] = state.torsion * 7.0;
+      m[2] = lattice.adiabaticTimer > 0 ? 1.0 : 0.0;
+      m[3] = state.upperGain;
+      m[4] = state.lowerGain;
+      m[5] = state.solitonGain;
+      m[6] = state.cavernGain;
+
+      audioEngine.node.port.postMessage({ type: 'sync', plants: p, meta: m });
+    }
+    // === END OF CHUNK 2 OF 4 (PASTE CHUNK 3 DIRECTLY BELOW THIS LINE) ===
+    
+        // === START OF CHUNK 3 OF 4 ===
+    // ---------------------------------------------------------------------
+    // 3. SOLITON EMISSION & TOPOLOGICAL SEMAPHORE EXECUTION
+    // ---------------------------------------------------------------------
+    function emitSolitonPacket(srcIdx, dstIdx, energyAmt, opts) {
+      const nActive = lattice.solitons.length;
+      if (nActive >= 24) return;
+
+      const o = (opts && typeof opts === 'object') ? opts : { phantom: !!opts };
+      const isPhantom = !!o.phantom;
+      const isImpulse = !!o.isImpulse;
+
+      const nA = lattice.nodes[srcIdx];
+      const nB = lattice.nodes[dstIdx];
+      const dist = Math.max(0.25, Math.hypot(nB.x - nA.x, nB.y - nA.y));
+      const speedMul = isImpulse ? 1.45 : 1.0;
+      const cs = (0.45 + state.coupling * 1.35) * (lattice.overclockTimer > 0 ? 1.65 : 1.0) * speedMul;
+      const travelSec = clamp(dist / cs, 0.12, 1.40);
+      const polyTrim = 1.0 / Math.sqrt(1.0 + nActive * 0.05);
+
+      lattice.solitons.push({
+        from: srcIdx,
+        to: dstIdx,
+        pos: 0.0,
+        speed: 1.0 / travelSec,
+        energy: energyAmt,
+        phase: nA.phase,
+        chi: nA.chi,
+        phantom: isPhantom,
+        isImpulse: isImpulse,
+        reflected: false,
+        color: o.color || (nA.chi > 0 ? '#2dd4bf' : '#fb923c')
+      });
+
+      if (audioEngine.running && audioEngine.node) {
+        const e2 = 440.0 * Math.pow(2.0, ((state.fundMidi + 12 + state.torsion * 7.0) - 69.0) / 12.0);
+        audioEngine.node.port.postMessage({
+          type: 'soliton',
+          fStart: e2 * nA.formRatio,
+          fEnd: e2 * nB.formRatio,
+          travelSec: travelSec,
+          panStart: nA.pan,
+          panEnd: nB.pan,
+          spin: nA.effSpin,
+          chi: nA.chi,
+          level: (isPhantom ? 0.14 : 0.26 * nA.weight) * polyTrim
+        });
+      }
+    }
+
+    function triggerSemaphore(opIdx) {
+      const spec = SEMAPHORE_SPECS[clamp(opIdx, 0, 15)];
+      const fIdx = lattice.focusNode;
+      const fNode = lattice.nodes[fIdx];
+      const rowId = fNode.row;
+
+      lattice.lastWave = {
+        x: fNode.x,
+        y: fNode.y,
+        age: 0.0,
+        color: spec.color,
+        isGlobal: spec.isGlobal,
+        palBias: spec.palBias,
+        shearBoost: (spec.id === 'collinearLock' || spec.id === 'rewiring') ? 0.090 : 0.028
+      };
+
+      switch (spec.id) {
+        case 'shell': {
+          const dur = +(5.0 + Math.random() * 3.0).toFixed(1);
+          fNode.mods.shell = dur;
+          logTelemetryEvent(spec.label, spec.color, `${fNode.name} encased in a golden reflective shell for ${dur.toFixed(1)} tau (blocks Kuramoto pull & reflects incoming solitons).`);
+          break;
+        }
+        case 'chiralInv': {
+          fNode.chi = -fNode.chi;
+          const dirStr = fNode.chi > 0 ? 'counter-clockwise (+1)' : 'clockwise (-1)';
+          logTelemetryEvent(spec.label, spec.color, `${fNode.name} spin chirality inverted to ${dirStr}, reversing spiral frame-dragging and emission routing.`);
+          break;
+        }
+        case 'projection': {
+          for (let j = 0; j < 8; j++) {
+            if (j === fIdx || lattice.edges[fIdx][j] > 0.1) {
+              lattice.nodes[j].formRatio = fNode.baseRatio;
+              lattice.nodes[j].mods.projection = 4.0;
+            }
+          }
+          logTelemetryEvent(spec.label, spec.color, `Projected spectral ratio of ${fNode.name} onto adjacent subgraph for 4.0 tau without altering underlying base ratios.`);
+          break;
+        }
+        case 'damping': {
+          fNode.mods.damping = 6.0;
+          logTelemetryEvent(spec.label, spec.color, `Attached 6.0 tau localized weight decay to ${fNode.name} (draining coupling toward 0.04 gravitational eclipse floor).`);
+          break;
+        }
+        case 'restoration': {
+          for (let j = 0; j < 8; j++) {
+            lattice.nodes[j].mods.damping = 0.0;
+            lattice.nodes[j].weight = clamp(lattice.nodes[j].weight + 0.65, 0.35, 1.0);
+          }
+          logTelemetryEvent(spec.label, spec.color, 'Purged localized damping across all 8 oscillators and restored autopoietic coupling weights.');
+          break;
+        }
+        case 'rewiring': {
+          const newMat = Array.from({ length: 8 }, () => new Float32Array(8));
+          for (let i = 0; i < 8; i++) {
+            const cands = [0, 1, 2, 3, 4, 5, 6, 7].filter(x => x !== i);
+            for (let k = cands.length - 1; k > 0; k--) {
+              const r = Math.floor(Math.random() * (k + 1));
+              const tmp = cands[k]; cands[k] = cands[r]; cands[r] = tmp;
+            }
+            for (let k = 0; k < 3; k++) {
+              newMat[i][cands[k]] = 0.45 + Math.random() * 0.50;
+            }
+          }
+          lattice.edges = newMat;
+          lattice.rewired = true;
+          logTelemetryEvent(spec.label, spec.color, 'Stochastic adjacency rewiring folded local metric links into non-local wormhole bridges.');
+          break;
+        }
+        case 'gate': {
+          const dur = +(1.0 + Math.random() * 1.0).toFixed(1);
+          fNode.mods.gate = dur;
+          logTelemetryEvent(spec.label, spec.color, `${fNode.name} soliton phase-slips gated for ${dur.toFixed(1)} tau — bottling super-critical rotational free energy up to 1.42.`);
+          break;
+        }
+        case 'cloak': {
+          fNode.mods.cloak = 3.0;
+          logTelemetryEvent(spec.label, spec.color, `${fNode.name} entered 3.0 tau adiabatic phantom mode (zero irreversible horizon trace or receiver perturbation).`);
+          break;
+        }
+        case 'collinearLock': {
+          const targetPhi = fNode.phase;
+          const targetOut = fNode.outerGeoPhase;
+          for (let j = 0; j < 8; j++) {
+            const nd = lattice.nodes[j];
+            if (nd.row === rowId) {
+              nd.phaseLockDelta += wrapPi(targetPhi - nd.phase);
+              nd.outerLockDelta += wrapPi(targetOut - nd.outerGeoPhase);
+              nd.mods.rowLock = 2.2;
+              nd.thermalGlow = 1.0;
+              if (j !== fIdx) emitSolitonPacket(fIdx, j, 0.55, { color: spec.color });
+            }
+          }
+          logTelemetryEvent(spec.label, spec.color, `Smoothly aligned all 4 collinear oscillators in Register Row ${rowId + 1} into 2.2 tau synchronous phase lock.`);
+          break;
+        }
+        case 'quench': {
+          for (let j = 0; j < 8; j++) {
+            if (j === fIdx || lattice.nodes[j].row === rowId) {
+              lattice.nodes[j].energy = 0.02;
+              lattice.nodes[j].slipProg = 0.0;
+              lattice.nodes[j].inEnergyBuf = 0.0;
+              lattice.nodes[j].thermalGlow = 0.08;
+            }
+          }
+          logTelemetryEvent(spec.label, spec.color, `Quenched rotational free energy across Register Row ${rowId + 1} to 0.02 vacuum and cleared pending buffers.`);
+          break;
+        }
+        case 'surge': {
+          for (let j = 0; j < 8; j++) {
+            lattice.nodes[j].energy = clamp(lattice.nodes[j].energy + 0.52, 0.0, 1.25);
+          }
+          logTelemetryEvent(spec.label, spec.color, 'Injected +0.52 rotational free energy across all 8 oscillators simultaneously — superradiant cascade imminent.');
+          break;
+        }
+        case 'adiabatic': {
+          const meanPhi = wrapTwoPi(lattice.meanPhase);
+          const meanOut = wrapTwoPi(meanPhi * 0.64);
+          lattice.adiabaticTimer = 3.0;
+          for (let j = 0; j < 8; j++) {
+            const nd = lattice.nodes[j];
+            nd.phaseLockDelta += wrapPi(meanPhi - nd.phase) * 0.82;
+            nd.outerLockDelta += wrapPi(meanOut - nd.outerGeoPhase) * 0.82;
+          }
+          logTelemetryEvent(spec.label, spec.color, 'Adiabatic shortest-arc reconciliation — cooled accretion for 3.0 tau and pulled phases 82% along shortest arc.');
+          break;
+        }
+        case 'pinning': {
+          for (let j = 0; j < 8; j++) {
+            if (j === fIdx || lattice.edges[fIdx][j] > 0.2) {
+              lattice.nodes[j].mods.pinned = 3.0;
+            }
+          }
+          logTelemetryEvent(spec.label, spec.color, `Pinned rotary phase drift (dphi/dt = 0) across local subgraph around ${fNode.name} for 3.0 tau.`);
+          break;
+        }
+        case 'impulse': {
+          fNode.mods.impulse = 1.0;
+          fNode.thermalGlow = 1.18;
+          fNode.impulseHalo = 0.01;
+          for (let j = 0; j < 8; j++) {
+            if (lattice.edges[fIdx][j] > 0.15) {
+              emitSolitonPacket(fIdx, j, 0.42, { isImpulse: true, color: spec.color });
+            }
+          }
+          logTelemetryEvent(spec.label, spec.color, `1.0 tau Transient Impulse (+0.30 spin) and fast crimson soliton burst launched from ${fNode.name}.`);
+          break;
+        }
+        case 'overclock': {
+          lattice.overclockTimer = 4.0;
+          logTelemetryEvent(spec.label, spec.color, 'Metric Overclock active for 4.0 tau — boosted acoustic wave speed c_s and metabolic rate by 1.85x.');
+          break;
+        }
+        case 'reset': {
+          buildNativeAdjacency();
+          lattice.overclockTimer = 0.0;
+          lattice.adiabaticTimer = 0.0;
+          for (let j = 0; j < 8; j++) {
+            const nd = lattice.nodes[j];
+            nd.chi = 1;
+            nd.formRatio = nd.baseRatio;
+            nd.weight = Math.max(0.85, nd.weight);
+            nd.inPhaseBuf = 0.0;
+            nd.phaseLockDelta = 0.0;
+            nd.outerLockDelta = 0.0;
+            for (const mk in nd.mods) nd.mods[mk] = 0.0;
+          }
+          logTelemetryEvent(spec.label, spec.color, 'Cleared active modifiers, restored uniform homochirality (chi = +1), base ratios, and native metric adjacency.');
+          break;
+        }
+      }
+
+      if (audioEngine.running && audioEngine.node) {
+        const e2 = 440.0 * Math.pow(2.0, ((state.fundMidi + 12) - 69.0) / 12.0) * fNode.formRatio;
+        audioEngine.node.port.postMessage({
+          type: 'seal',
+          freq: e2,
+          mode: opIdx,
+          durSec: 1.35,
+          pan: fNode.pan,
+          level: 0.28
+        });
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 4. 60 Hz C1 RELATIVISTIC KURAMOTO, PERSISTENT GEODESICS & SOLITONS
+    // ---------------------------------------------------------------------
+    function stepPhysics(dt) {
+      const coup = state.coupling;
+      const accRate = state.accretion;
+      const overclockMult = lattice.overclockTimer > 0 ? 1.85 : 1.0;
+      const slipDur = 1.65 / overclockMult;
+
+      lattice.tripSec = 4.8 / ((0.55 + accRate) * overclockMult);
+      lattice.cs = (0.45 + coup * 1.35) * (lattice.overclockTimer > 0 ? 1.65 : 1.0);
+      const dTau = dt / Math.max(0.8, lattice.tripSec);
+
+      if (lattice.overclockTimer > 0) lattice.overclockTimer = Math.max(0.0, lattice.overclockTimer - dTau);
+      if (lattice.adiabaticTimer > 0) lattice.adiabaticTimer = Math.max(0.0, lattice.adiabaticTimer - dTau);
+
+      const recoilDec = Math.exp(-dt / 1.12);
+      const glowRise  = Math.exp(-dt / 0.48);
+      const glowFall  = Math.exp(-dt / 1.12);
+      const kCoupling = Math.pow(coup, 1.55) * 1.45 + (lattice.adiabaticTimer > 0 ? 1.25 : 0.0);
+      const dispScale = lattice.adiabaticTimer > 0 ? 0.18 : 1.0;
+
+      const rowMeanSin = [0.0, 0.0];
+      const rowMeanCos = [0.0, 0.0];
+      for (let i = 0; i < 8; i++) {
+        rowMeanSin[lattice.nodes[i].row] += Math.sin(lattice.nodes[i].phase);
+        rowMeanCos[lattice.nodes[i].row] += Math.cos(lattice.nodes[i].phase);
+      }
+      const rowPhi = [Math.atan2(rowMeanSin[0], rowMeanCos[0]), Math.atan2(rowMeanSin[1], rowMeanCos[1])];
+
+      let sumSin = 0.0;
+      let sumCos = 0.0;
+
+      for (let i = 0; i < 8; i++) {
+        const nd = lattice.nodes[i];
+        const md = nd.mods;
+
+        // 1. Advance modifier timers in emergent tau units
+        for (const mk in md) {
+          if (md[mk] > 0.0) {
+            md[mk] = Math.max(0.0, md[mk] - dTau);
+            if (mk === 'projection' && md[mk] <= 0.0) {
+              nd.formRatio = nd.baseRatio;
+            }
+          }
+        }
+
+        if (nd.impulseHalo > 0.0) {
+          nd.impulseHalo += dt * 1.65;
+          if (nd.impulseHalo >= 1.0) nd.impulseHalo = 0.0;
+        }
+
+        if (md.damping > 0.0) {
+          nd.weight = Math.max(0.04, nd.weight - 0.165 * dTau);
+        } else {
+          nd.weight = Math.min(1.0, nd.weight + 0.04 * dTau);
+        }
+
+        // 2. Viscous arrival & shortest-arc phase buffers (zero branch-cut jumps)
+        const eInfuse = nd.inEnergyBuf * Math.min(0.25, 1.45 * dt);
+        nd.inEnergyBuf -= eInfuse;
+
+        const pInfuse = nd.inPhaseBuf * Math.min(0.22, 2.20 * dt);
+        nd.inPhaseBuf -= pInfuse;
+
+        const lockStep = nd.phaseLockDelta * Math.min(0.32, 6.5 * dt);
+        nd.phaseLockDelta -= lockStep;
+
+        const outLockStep = nd.outerLockDelta * Math.min(0.32, 6.5 * dt);
+        nd.outerLockDelta -= outLockStep;
+
+        if (nd.energy <= 0.05) nd.slipProg = 0.0;
+        const slipProg = nd.slipProg;
+        const sSin = slipProg > 0.0 ? Math.sin(Math.PI * slipProg) : 0.0;
+        const slipBell = sSin * sSin;
+
+        // 3. C1 Flywheel recoil & transient impulse spin boost
+        const recoilDrive = 0.16 * slipBell;
+        nd.recoil = Math.min(0.24, nd.recoil * recoilDec + recoilDrive * 2.72 * (1.0 - recoilDec));
+        const impBoost = (md.impulse > 0 ? 0.30 : 0.0) + (md.impulseRecv > 0 ? 0.22 : 0.0);
+        nd.effSpin = clamp(nd.spinTarget - nd.recoil + impBoost, 0.04, 1.18);
+
+        // 4. Kuramoto rotary phase-locking + modal dispersion + C1 slip drag
+        let kuramotoPull = 0.0;
+        if (md.shell <= 0.0) {
+          for (let j = 0; j < 8; j++) {
+            const wEdge = lattice.edges[j][i];
+            if (i !== j && wEdge > 0.01) {
+              kuramotoPull += wEdge * lattice.nodes[j].weight * Math.sin(lattice.nodes[j].phase - nd.phase);
+            }
+          }
+          if (md.rowLock > 0.0) {
+            kuramotoPull += 2.4 * Math.sin(rowPhi[nd.row] - nd.phase);
+          }
+        }
+
+        if (md.pinned <= 0.0) {
+          const modalDisp = (md.rowLock > 0.0 ? 0.0 : 0.28 * Math.log2(nd.formRatio)) * dispScale;
+          const slipDrag = -1.45 * slipBell * nd.chi;
+          const dPhi = (nd.chi * (0.9 + nd.effSpin * 3.4 + modalDisp) + slipDrag + kCoupling * kuramotoPull) * dt * overclockMult + pInfuse;
+          nd.phase = wrapTwoPi(nd.phase + dPhi + lockStep);
+          nd.outerGeoPhase = wrapTwoPi(nd.outerGeoPhase + dPhi * 0.64 + outLockStep);
+        }
+
+        sumSin += Math.sin(nd.phase);
+        sumCos += Math.cos(nd.phase);
+
+        // 5. Rotational Free-Energy Accretion & Exact Antiderivative C1 Blowdown
+        const capE = md.gate > 0.0 ? 1.42 : 1.12;
+        let dE = nd.weight * (0.045 + accRate * 0.16) * (0.45 + nd.effSpin * 0.85) * overclockMult * (1.0 - slipBell);
+        if (lattice.adiabaticTimer > 0.0) dE *= 0.62;
+
+        let dShed = 0.0;
+        if (slipProg > 0.0) {
+          const sNext = Math.min(1.0, slipProg + dt / slipDur);
+          dShed = (nd.slipDrop || 0.85) * ((sNext - slipProg) - (Math.sin(TWO_PI * sNext) - Math.sin(TWO_PI * slipProg)) / TWO_PI);
+          nd.slipProg = sNext >= 1.0 ? 0.0 : sNext;
+        }
+
+        nd.energy = clamp(nd.energy + dE * dt + eInfuse - dShed, 0.0, capE);
+
+        if (nd.energy > nd.thermalGlow) {
+          nd.thermalGlow = nd.thermalGlow * glowRise + nd.energy * (1.0 - glowRise);
+        } else {
+          nd.thermalGlow = nd.thermalGlow * glowFall + nd.energy * (1.0 - glowFall);
+        }
+
+        // 6. Superradiant Threshold Crossing -> Quantized Soliton Phase-Slip
+        if (nd.energy >= 1.0 && nd.slipProg <= 0.0 && md.gate <= 0.0 && md.pinned <= 0.0 && nd.weight > 0.12) {
+          const outCharge = nd.energy * 0.36 * (0.6 + coup * 0.6);
+          nd.slipProg = 0.0001;
+          nd.slipDrop = Math.max(0.55, nd.energy - 0.12);
+          if (md.cloak <= 0.0) {
+            nd.irrMass = Math.min(1.0, nd.irrMass + 0.05);
+          }
+
+          const targets = [];
+          for (let j = 0; j < 8; j++) {
+            if (j !== i && lattice.edges[i][j] > 0.12) targets.push(j);
+          }
+          if (targets.length > 0) {
+            targets.sort((a, b) => lattice.edges[i][b] - lattice.edges[i][a]);
+            if (nd.chi < 0) targets.reverse();
+            const count = Math.min(2, targets.length);
+            for (let k = 0; k < count; k++) {
+              emitSolitonPacket(i, targets[k], outCharge, { phantom: md.cloak > 0.0 });
+            }
+          }
+        }
+
+        nd.irrMassSmooth += (nd.irrMass - nd.irrMassSmooth) * Math.min(1.0, dt * 3.5);
+      }
+
+      lattice.orderR = clamp(Math.hypot(sumSin, sumCos) / 8.0, 0.0, 1.0);
+      lattice.meanPhase = Math.atan2(sumSin, sumCos);
+
+      // 7. Soliton Propagation, Shell Reflection & Sympathetic Impulse Excitation
+      for (let idx = lattice.solitons.length - 1; idx >= 0; idx--) {
+        const sol = lattice.solitons[idx];
+        sol.pos += sol.speed * dt;
+        if (sol.pos >= 1.0) {
+          const dstNode = lattice.nodes[sol.to];
+          if (dstNode.mods.shell > 0.0 && !sol.reflected) {
+            const tmp = sol.from;
+            sol.from = sol.to;
+            sol.to = tmp;
+            sol.pos = 0.0;
+            sol.reflected = true;
+            sol.color = '#fbbf24';
+          } else {
+            const align = Math.max(0.15, 0.55 + 0.45 * Math.cos(sol.phase - dstNode.phase));
+            if (sol.isImpulse) {
+              dstNode.inEnergyBuf = clamp(dstNode.inEnergyBuf + 0.42, 0.0, 0.95);
+              dstNode.mods.impulseRecv = 0.85;
+              dstNode.impulseHalo = 0.01;
+              dstNode.thermalGlow = Math.max(dstNode.thermalGlow, 1.08);
+              if (audioEngine.running && audioEngine.node) {
+                const e2 = 440.0 * Math.pow(2.0, ((state.fundMidi + 12) - 69.0) / 12.0) * dstNode.formRatio;
+                audioEngine.node.port.postMessage({
+                  type: 'seal',
+                  freq: e2 * 1.5,
+                  mode: 13,
+                  durSec: 1.15,
+                  pan: dstNode.pan,
+                  level: 0.19
+                });
+              }
+            } else if (!sol.phantom) {
+              dstNode.inEnergyBuf = clamp(dstNode.inEnergyBuf + sol.energy * align * coup, 0.0, 0.85);
+              if (dstNode.mods.pinned <= 0.0) {
+                dstNode.inPhaseBuf = clamp(dstNode.inPhaseBuf + 0.32 * coup * Math.sin(sol.phase - dstNode.phase), -0.65, 0.65);
+              }
+            }
+            lattice.solitons.splice(idx, 1);
+          }
+        }
+      }
+
+      if (lattice.lastWave.age < 1.5) {
+        lattice.lastWave.age += dt * 1.4;
+      }
+
+      pushAudioSyncNow();
+    }
+
+    // ---------------------------------------------------------------------
+    // 5. WEBGL2 PURE CONTINUOUS-FIELD WAVEFIELD RENDERER (EXACT CLASSIC 4 REGIMES)
+    // ---------------------------------------------------------------------
+    const glCanvas = document.getElementById('glCanvas');
+    const gl = glCanvas.getContext('webgl2', { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+
+    const VERT_SRC = `#version 300 es
+      precision highp float;
+      const vec2 verts[3] = vec2[3](
+        vec2(-1.0, -1.0),
+        vec2( 3.0, -1.0),
+        vec2(-1.0,  3.0)
+      );
+      void main() {
+        gl_Position = vec4(verts[gl_VertexID], 0.0, 1.0);
+      }
+    `;
+
+    const FRAG_SRC = `#version 300 es
+      precision highp float;
+
+      uniform vec2  u_resolution;
+      uniform int   u_regime;
+      uniform float u_p[8];
+      uniform float u_s[8];
+      uniform float u_e[8];
+      uniform float u_wk;
+      uniform float u_wg;
+      uniform float u_braid;
+      uniform float u_bPhi;
+      uniform float u_palR;
+      uniform float u_palB;
+
+      out vec4 fragColor;
+
+      void main() {
+        // Aspect-preserving isotropic metric (+Y up: Row 0 Upper Register at top, Row 1 Lower Register at bottom)
+        float aspect = u_resolution.x / max(1.0, u_resolution.y);
+        float scale  = max(1.68, 2.68 / aspect);
+        vec2  uv     = (gl_FragCoord.xy - 0.5 * u_resolution) / max(1.0, u_resolution.y);
+        float rawX   = uv.x * scale;
+        float rawY   = uv.y * scale;
+
+        // Area-preserving symplectic coordinate braid
+        float px  = rawX + sin(rawY * u_wk + u_bPhi) * u_braid;
+        float pyS = (rawY + cos(rawX * u_wk - u_bPhi) * u_braid) * 1.12;
+
+        float dx[4] = float[4](px + 0.93, px + 0.31, px - 0.31, px - 0.93);
+        float dy0   = pyS - 0.4928;
+        float dy1   = pyS + 0.4928;
+        float dy0Sq = dy0 * dy0;
+        float dy1Sq = dy1 * dy1;
+
+        float totSh = 1.0;
+        vec3  cLin  = vec3(0.0);
+
+        if (u_regime == 0) {
+          // 1: ERGOSPHERIC LATTICE (Lense-Thirring Spiral Frame-Dragging & Unified Blackbody Law)
+          float lumSum = 0.0;
+          float hotSum = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float dxi    = dx[i & 3];
+            float dyi    = (i < 4) ? dy0 : dy1;
+            float rSq    = dxi * dxi + ((i < 4) ? dy0Sq : dy1Sq);
+            float r4     = rSq * rSq;
+            float invPot = 1.0 / (r4 + 0.000028);
+            float ang    = rSq * u_s[i] + u_p[i];
+            float uRot   = dxi * cos(ang) + dyi * sin(ang);
+            float lum    = ((uRot * uRot + 0.0014) * invPot) * u_e[i];
+            lumSum += lum;
+            hotSum += lum * u_e[i];
+            totSh  *= (r4 * invPot);
+          }
+          float wxy  = cos(px * u_wk) * cos(pyS * u_wk);
+          float web  = (wxy * wxy) * u_wg;
+          float cool = lumSum * 0.013 + web;
+          float hot  = hotSum * 0.019;
+
+          cLin.r = totSh * (cool * u_palR + hot * 1.55);
+          cLin.g = totSh * (cool * 0.86   + hot * 0.64);
+          cLin.b = totSh * (cool * u_palB + hot * 0.20);
+
+        } else if (u_regime == 1) {
+          // 2: CYMATIC PHASED ARRAY (8-Source Acoustic Interference & Chladni Nodal Mandalas)
+          float k48     = u_wk * 4.8;
+          float psiUp   = 0.0;
+          float psiLow  = 0.0;
+          float hotRims = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float dxi     = dx[i & 3];
+            float rSq     = dxi * dxi + ((i < 4) ? dy0Sq : dy1Sq);
+            float r4      = rSq * rSq;
+            float invPot  = 1.0 / (r4 + 0.000028);
+            float waveArg = (rSq * k48 - (rSq * 0.20) * u_s[i]) - u_p[i];
+            float psi     = (cos(waveArg) * u_e[i]) / (rSq + 0.044);
+            if (i < 4) psiUp += psi; else psiLow += psi;
+            hotRims += (invPot * u_e[i]) * u_e[i];
+            totSh   *= (r4 * invPot);
+          }
+          psiUp  *= 0.14;
+          psiLow *= 0.14;
+          float psiTot    = psiUp + psiLow;
+          float psiSq     = psiTot * psiTot;
+          float cymatic   = psiSq * (0.48 + u_wg);
+          float difPsi    = psiUp - psiLow;
+          float crossMode = (difPsi * difPsi) * 0.25;
+          hotRims *= 0.000038;
+
+          cLin.r = totSh * ((cymatic * 1.6) * u_palR + crossMode * 0.28 + hotRims * 1.55);
+          cLin.g = totSh * (cymatic * 0.86          + crossMode * 0.62 + hotRims * 0.66);
+          cLin.b = totSh * (cymatic * u_palB        + crossMode * 1.25 + hotRims * 0.18);
+
+        } else if (u_regime == 2) {
+          // 3A: WORMHOLE HYPERGRAPH — QUASI-STATIC LIMIT (c_s -> infinity, ang = rSq * s + phi)
+          float fUp        = 0.0;
+          float fLow       = 0.0;
+          float hotCoronas = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float dxi    = dx[i & 3];
+            float dyi    = (i < 4) ? dy0 : dy1;
+            float rSq    = dxi * dxi + ((i < 4) ? dy0Sq : dy1Sq);
+            float r4     = rSq * rSq;
+            float invPot = 1.0 / (r4 + 0.000028);
+            float ang    = (rSq * 1.35) * u_s[i] + u_p[i];
+            float dip    = ((dxi * cos(ang) + dyi * sin(ang)) * u_e[i]) / (rSq + 0.036);
+            if (i < 4) fUp += dip; else fLow += dip;
+            hotCoronas += (invPot * u_e[i]) * u_e[i];
+            totSh      *= (r4 * invPot);
+          }
+          fUp  *= 0.58;
+          fLow *= 0.58;
+          float sumF       = fUp + fLow;
+          float bridgeFlux = (sumF * sumF) * (0.46 + u_wg);
+          float difF       = fUp - fLow;
+          float shearFlux  = (difF * difF) * (0.54 + 0.80 * u_wg);
+          hotCoronas *= 0.000040;
+
+          cLin.r = totSh * (bridgeFlux * 0.24          + (shearFlux * 3.8) * u_palR + hotCoronas * 1.55);
+          cLin.g = totSh * (bridgeFlux * 0.80          + shearFlux * 0.28           + hotCoronas * 0.58);
+          cLin.b = totSh * ((bridgeFlux * 1.28) * u_palB + shearFlux * 1.22         + hotCoronas * 0.24);
+
+        } else {
+          // 3B: WORMHOLE HYPERGRAPH — CAUSALLY RETARDED (ang = phi - (omega_i / c_s) * r)
+          float fUp        = 0.0;
+          float fLow       = 0.0;
+          float hotCoronas = 0.0;
+          for (int i = 0; i < 8; i++) {
+            float dxi    = dx[i & 3];
+            float dyi    = (i < 4) ? dy0 : dy1;
+            float rSqRaw = dxi * dxi + ((i < 4) ? dy0Sq : dy1Sq);
+            float rSq    = rSqRaw + 0.0004;
+            float r      = sqrt(rSq);
+            float r4     = rSqRaw * rSqRaw;
+            float invPot = 1.0 / (r4 + 0.000028);
+            float ang    = r * u_s[i] + u_p[i];
+            float dip    = ((dxi * cos(ang) + dyi * sin(ang)) * u_e[i]) / (rSq + 0.042);
+            if (i < 4) fUp += dip; else fLow += dip;
+            hotCoronas += (invPot * u_e[i]) * u_e[i];
+            totSh      *= (r4 * invPot);
+          }
+          float sumF       = fUp + fLow;
+          float bridgeFlux = (sumF * sumF) * (0.144 + 0.314 * u_wg);
+          float difF       = fUp - fLow;
+          float shearFlux  = (difF * difF) * (0.169 + 0.251 * u_wg);
+          hotCoronas *= 0.000038;
+
+          cLin.r = totSh * (bridgeFlux * 0.24          + (shearFlux * 3.8) * u_palR + hotCoronas * 1.55);
+          cLin.g = totSh * (bridgeFlux * 0.80          + shearFlux * 0.28           + hotCoronas * 0.58);
+          cLin.b = totSh * ((bridgeFlux * 1.28) * u_palB + shearFlux * 1.22         + hotCoronas * 0.24);
+        }
+
+        cLin = max(vec3(0.0), cLin);
+        vec3 cOut = vec3(1.0) - (vec3(1.0) / (vec3(1.0) + cLin));
+        fragColor = vec4(cOut, 1.0);
+      }
+    `;
+
+    let glProg = null;
+    let glVao = null;
+    const glLocs = {};
+    let activeRegime = 0;
+
+    function initWebGL2() {
+      if (!gl) {
+        logTelemetryEvent('WebGL2 Unavailable', '#ef4444', 'Your browser did not provide a WebGL2 context; 2x4 Topological Radar remains active.');
+        return;
+      }
+      const compile = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          throw new Error(gl.getShaderInfoLog(sh));
+        }
+        return sh;
+      };
+      try {
+        const vs = compile(gl.VERTEX_SHADER, VERT_SRC);
+        const fs = compile(gl.FRAGMENT_SHADER, FRAG_SRC);
+        glProg = gl.createProgram();
+        gl.attachShader(glProg, vs);
+        gl.attachShader(glProg, fs);
+        gl.linkProgram(glProg);
+        if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) {
+          throw new Error(gl.getProgramInfoLog(glProg));
+        }
+        glVao = gl.createVertexArray();
+        glLocs.resolution = gl.getUniformLocation(glProg, 'u_resolution');
+        glLocs.regime     = gl.getUniformLocation(glProg, 'u_regime');
+        glLocs.p          = gl.getUniformLocation(glProg, 'u_p[0]');
+        glLocs.s          = gl.getUniformLocation(glProg, 'u_s[0]');
+        glLocs.e          = gl.getUniformLocation(glProg, 'u_e[0]');
+        glLocs.wk         = gl.getUniformLocation(glProg, 'u_wk');
+        glLocs.wg         = gl.getUniformLocation(glProg, 'u_wg');
+        glLocs.braid      = gl.getUniformLocation(glProg, 'u_braid');
+        glLocs.bPhi       = gl.getUniformLocation(glProg, 'u_bPhi');
+        glLocs.palR       = gl.getUniformLocation(glProg, 'u_palR');
+        glLocs.palB       = gl.getUniformLocation(glProg, 'u_palB');
+      } catch (err) {
+        console.error('Shader compilation error:', err);
+        logTelemetryEvent('Shader Compilation Error', '#ef4444', err.message);
+      }
+    }
+
+    // Smoothed 60 FPS GPU Bridge State
+    const gpuBridge = {
+      phiSmooth: Float32Array.from({ length: 8 }, (_, i) => i * 0.78539816),
+      spinStatic: new Float32Array(8).fill(-22.0),
+      spinRetarded: new Float32Array(8).fill(-2.2),
+      tempSmooth: new Float32Array(8).fill(0.68),
+      subSmooth: 0.0,
+      midSmooth: 0.0,
+      cavSmooth: 0.0,
+      fluxSmooth: 0.0,
+      braidSmooth: 0.0,
+      bPhi: 0.0,
+      wkSmooth: 5.067,
+      palSmooth: 0.0
+    };
+
+    function stepAndRenderWebGL2(dt) {
+      if (!gl || !glProg) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+      const dispW = Math.max(2, Math.floor(glCanvas.clientWidth * dpr));
+      const dispH = Math.max(2, Math.floor(glCanvas.clientHeight * dpr));
+      if (glCanvas.width !== dispW || glCanvas.height !== dispH) {
+        glCanvas.width = dispW;
+        glCanvas.height = dispH;
+      }
+
+      const coup = state.coupling;
+      const tors = state.torsion;
+      const cavG = state.cavernGain;
+      const orderR = lattice.orderR;
+      const rewiredOn = lattice.rewired;
+      const cryoOn = lattice.adiabaticTimer > 0.0;
+      const overclockOn = lattice.overclockTimer > 0.0;
+      const isRetardedRegime = (activeRegime === 3);
+
+      const subRaw = lattice.subRms * 2.6;
+      const midRaw = Math.min(1.4, lattice.midRms * 2.8);
+      const cavRaw = Math.min(1.5, lattice.cavernRms * 2.6);
+
+      gpuBridge.subSmooth = subRaw > gpuBridge.subSmooth
+        ? gpuBridge.subSmooth * 0.35 + subRaw * 0.65
+        : gpuBridge.subSmooth * 0.86;
+      gpuBridge.midSmooth = gpuBridge.midSmooth * 0.82 + midRaw * 0.18;
+      gpuBridge.cavSmooth = gpuBridge.cavSmooth * 0.86 + cavRaw * 0.14;
+
+      const csVis = (0.17 + Math.pow(coup, 1.6) * 3.63) * (overclockOn ? 1.85 : 1.0);
+      const retSlew = Math.exp(-(dt * csVis) / 0.75);
+      const statSlew = Math.exp(-dt / 0.65);
+      const staticSnapSlew = (activeRegime === 2) ? Math.exp(-dt / 0.12) : statSlew;
+      const phiAlpha = 1.0 - Math.exp(-dt / 0.075);
+      const tempRise = Math.exp(-dt / 0.26);
+      const tempFall = Math.exp(-dt / 0.74);
+
+      for (let i = 0; i < 8; i++) {
+        const nd = lattice.nodes[i];
+        const md = nd.mods;
+        const prevPhi = gpuBridge.phiSmooth[i];
+        const prevTemp = gpuBridge.tempSmooth[i];
+        const dPhi = wrapPi(nd.phase - prevPhi);
+
+        const shellBoost = md.shell > 0.0 ? 1.40 : 1.0;
+        const spinTgtStatic = -1.0 * nd.chi * (12.5 + nd.effSpin * 22.0 + coup * 5.5) * shellBoost;
+
+        const omegaI = md.pinned > 0.0 ? 0.0 : nd.chi * (0.9 + nd.effSpin * 3.8) * (overclockOn ? 1.85 : 1.0);
+        const spinTgtRet = clamp((-omegaI / csVis) * shellBoost, -26.0, 26.0);
+
+        const cloakScale = md.cloak > 0.0 ? 0.34 : 1.0;
+        const modHeat = (md.shell > 0.0 ? 0.24 : 0.0) + ((md.impulse > 0.0 || md.impulseRecv > 0.0) ? 0.40 : 0.0) + (md.gate > 0.0 ? 0.18 : 0.0);
+
+        gpuBridge.phiSmooth[i] = prevPhi + dPhi * phiAlpha;
+        gpuBridge.spinStatic[i] = gpuBridge.spinStatic[i] * staticSnapSlew + spinTgtStatic * (1.0 - staticSnapSlew);
+        gpuBridge.spinRetarded[i] = gpuBridge.spinRetarded[i] * retSlew + spinTgtRet * (1.0 - retSlew);
+
+        // 0.42 Irreducible Horizon Mass Floor anchors Biot-Savart saddle points
+        const tempTgt = clamp((0.42 + nd.energy * 0.68 + modHeat + gpuBridge.subSmooth * 0.07) * nd.weight * cloakScale, 0.08, 1.34);
+        gpuBridge.tempSmooth[i] = tempTgt > prevTemp
+          ? prevTemp * tempRise + tempTgt * (1.0 - tempRise)
+          : prevTemp * tempFall + tempTgt * (1.0 - tempFall);
+      }
+
+      // Smooth sin^2(pi*pos) standing-wave coupling from in-flight solitons
+      let fluxTarget = 0.0;
+      for (let i = 0; i < lattice.solitons.length; i++) {
+        const s = lattice.solitons[i];
+        const bell = Math.sin(Math.PI * clamp(s.pos, 0.0, 1.0));
+        fluxTarget += (bell * bell) * (s.phantom ? 0.06 : 0.14);
+      }
+      fluxTarget = clamp(fluxTarget, 0.0, 0.45);
+      gpuBridge.fluxSmooth = gpuBridge.fluxSmooth * 0.93 + fluxTarget * 0.07;
+
+      // Isolate local node semaphores from global shear in Causally Retarded Regime 3B
+      const lw = lattice.lastWave;
+      const allowOpPulse = !isRetardedRegime || lw.isGlobal;
+      let opPulse = 0.0;
+      if (allowOpPulse && lw.age < 1.35) {
+        const sBell = Math.sin(Math.PI * clamp(lw.age / 1.35, 0.0, 1.0));
+        opPulse = sBell * sBell;
+      }
+
+      const braidTarget = clamp(
+        Math.abs(tors) * 0.055 +
+        (rewiredOn ? 0.085 : 0.0) +
+        opPulse * lw.shearBoost,
+        0.0, 0.15
+      );
+
+      gpuBridge.bPhi = wrapTwoPi(gpuBridge.bPhi + 0.24 * dt);
+
+      const wkTarget = clamp(
+        5.067 + tors * 1.45 +
+        (rewiredOn ? 1.85 : 0.0) +
+        (overclockOn ? 1.15 : 0.0) +
+        opPulse * 0.75,
+        2.8, 9.2
+      );
+
+      let palTarget = 0.0;
+      if (cryoOn) palTarget = -0.40;
+      else if (rewiredOn) palTarget = 0.28;
+      else if (overclockOn) palTarget = -0.22;
+      else if (opPulse > 0.05) palTarget = lw.palBias;
+
+      gpuBridge.braidSmooth = gpuBridge.braidSmooth * 0.94 + braidTarget * 0.06;
+      gpuBridge.wkSmooth    = gpuBridge.wkSmooth * 0.94 + wkTarget * 0.06;
+      gpuBridge.palSmooth   = gpuBridge.palSmooth * 0.94 + palTarget * 0.06;
+
+      const palR = clamp(0.16 + gpuBridge.palSmooth * 0.28, 0.04, 0.65);
+      const palB = clamp(1.10 - gpuBridge.palSmooth * 0.45, 0.45, 1.45);
+      const wg   = clamp(0.05 + orderR * 0.22 + cavG * 0.22 + gpuBridge.cavSmooth * 0.15 + gpuBridge.fluxSmooth * 0.22, 0.04, 0.80);
+
+      gl.viewport(0, 0, glCanvas.width, glCanvas.height);
+      gl.useProgram(glProg);
+      gl.bindVertexArray(glVao);
+
+      gl.uniform2f(glLocs.resolution, glCanvas.width, glCanvas.height);
+      gl.uniform1i(glLocs.regime, activeRegime);
+      gl.uniform1fv(glLocs.p, gpuBridge.phiSmooth);
+      gl.uniform1fv(glLocs.s, isRetardedRegime ? gpuBridge.spinRetarded : gpuBridge.spinStatic);
+      gl.uniform1fv(glLocs.e, gpuBridge.tempSmooth);
+      gl.uniform1f(glLocs.wk, gpuBridge.wkSmooth);
+      gl.uniform1f(glLocs.wg, wg);
+      gl.uniform1f(glLocs.braid, gpuBridge.braidSmooth);
+      gl.uniform1f(glLocs.bPhi, gpuBridge.bPhi);
+      gl.uniform1f(glLocs.palR, palR);
+      gl.uniform1f(glLocs.palB, palB);
+
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    
+    // === START OF CHUNK 4 OF 4 ===
+    // ---------------------------------------------------------------------
+    // 6. 60 FPS 2D INTERACTIVE 2x4 TOPOLOGICAL RADAR CANVAS
+    // ---------------------------------------------------------------------
+    const radarPane = document.getElementById('radarPane');
+    const radarCanvas = document.getElementById('radarCanvas');
+    const rCtx = radarCanvas.getContext('2d');
+    let radarVisible = true;
+
+    function nodeRadarPos(w, h, nd) {
+      return {
+        x: w * 0.5 + nd.x * w * 0.54,
+        y: h * 0.5 - nd.y * h * 0.62 // +Y up: Row 0 Upper Register at top, Row 1 Lower Register at bottom
+      };
+    }
+
+    function strokeRoundedRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    function renderTopologicalRadar() {
+      if (!radarVisible) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+      const cw = radarCanvas.clientWidth;
+      const ch = radarCanvas.clientHeight;
+      if (cw < 4 || ch < 4) return;
+
+      const pw = Math.floor(cw * dpr);
+      const ph = Math.floor(ch * dpr);
+      if (radarCanvas.width !== pw || radarCanvas.height !== ph) {
+        radarCanvas.width = pw;
+        radarCanvas.height = ph;
+      }
+
+      rCtx.save();
+      rCtx.scale(dpr, dpr);
+      rCtx.fillStyle = '#090c12';
+      rCtx.fillRect(0, 0, cw, ch);
+
+      // Subtle register horizon divider line
+      rCtx.save();
+      rCtx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+      rCtx.lineWidth = 1;
+      rCtx.setLineDash([4, 4]);
+      rCtx.beginPath();
+      rCtx.moveTo(12, ch * 0.5);
+      rCtx.lineTo(cw - 12, ch * 0.5);
+      rCtx.stroke();
+      rCtx.restore();
+
+      const cellR = Math.min(cw * 0.115, ch * 0.165);
+
+      // A. Phase-coherence weighted adjacency links
+      for (let i = 0; i < 7; i++) {
+        for (let j = i + 1; j < 8; j++) {
+          const wEdge = (lattice.edges[i][j] + lattice.edges[j][i]) * 0.5;
+          if (wEdge > 0.08) {
+            const pA = nodeRadarPos(cw, ch, lattice.nodes[i]);
+            const pB = nodeRadarPos(cw, ch, lattice.nodes[j]);
+            const sync = Math.cos(lattice.nodes[i].phase - lattice.nodes[j].phase) * 0.5 + 0.5;
+            if (lattice.rewired) {
+              rCtx.strokeStyle = `rgba(217, 70, 239, ${(0.18 + sync * 0.48).toFixed(3)})`;
+            } else {
+              rCtx.strokeStyle = `rgba(45, 212, 191, ${((0.14 + sync * 0.45) * Math.min(1.0, wEdge)).toFixed(3)})`;
+            }
+            rCtx.lineWidth = 1.1 + sync * 2.4 * wEdge;
+            rCtx.beginPath();
+            rCtx.moveTo(pA.x, pA.y);
+            rCtx.lineTo(pB.x, pB.y);
+            rCtx.stroke();
+          }
+        }
+      }
+
+      // B. Semaphore wave pulse on radar
+      if (lattice.lastWave.age < 1.2) {
+        const lw = lattice.lastWave;
+        const spX = cw * 0.5 + lw.x * cw * 0.54;
+        const spY = ch * 0.5 - lw.y * ch * 0.62;
+        const rad = Math.max(2.0, lw.age * cw * 0.45);
+        rCtx.save();
+        rCtx.globalAlpha = Math.max(0.0, (1.0 - lw.age / 1.2) * 0.72);
+        rCtx.strokeStyle = lw.color;
+        rCtx.lineWidth = 2.4;
+        rCtx.beginPath();
+        rCtx.arc(spX, spY, rad, 0, TWO_PI);
+        rCtx.stroke();
+        rCtx.restore();
+      }
+
+      // C. Traveling quantized soliton packets
+      for (let k = 0; k < lattice.solitons.length; k++) {
+        const sol = lattice.solitons[k];
+        const pA = nodeRadarPos(cw, ch, lattice.nodes[sol.from]);
+        const pB = nodeRadarPos(cw, ch, lattice.nodes[sol.to]);
+        const rx = pA.x + (pB.x - pA.x) * sol.pos;
+        const ry = pA.y + (pB.y - pA.y) * sol.pos;
+        const rr = clamp(cellR * (sol.isImpulse ? 0.28 : 0.24), 5.5, 14.0);
+
+        rCtx.save();
+        rCtx.globalAlpha = sol.phantom ? 0.45 : 0.95;
+        rCtx.strokeStyle = sol.color;
+        rCtx.lineWidth = sol.isImpulse ? 2.7 : 2.2;
+        rCtx.beginPath();
+        rCtx.arc(rx, ry, rr, 0, TWO_PI);
+        rCtx.stroke();
+
+        rCtx.fillStyle = '#ffffff';
+        rCtx.beginPath();
+        rCtx.arc(rx, ry, 2.5, 0, TWO_PI);
+        rCtx.fill();
+        rCtx.restore();
+      }
+
+      // D. 8 Vortex Oscillator Nodes, Oblate Ergospheres, 6 Persistent Geodesics & Kerr Event Horizons
+      const fontTitle = `600 ${clamp(Math.round(ch * 0.036), 9, 12)}px "JetBrains Mono", monospace`;
+      const fontBadge = `500 ${clamp(Math.round(ch * 0.032), 8, 11)}px "JetBrains Mono", monospace`;
+
+      for (let i = 0; i < 8; i++) {
+        const nd = lattice.nodes[i];
+        const md = nd.mods;
+        const pt = nodeRadarPos(cw, ch, nd);
+        const glow = clamp(nd.thermalGlow, 0.0, 1.2);
+        const wt = clamp(nd.weight, 0.05, 1.0);
+        const eRx = cellR * (0.64 + nd.effSpin * 0.34) * (0.55 + wt * 0.45);
+        const eRy = cellR * (0.48 + nd.effSpin * 0.20) * (0.55 + wt * 0.45);
+        const hR  = cellR * (0.20 + nd.irrMassSmooth * 0.085);
+        const alpha = md.cloak > 0.0 ? 0.42 : 0.92;
+
+        // Focus reticle
+        if (i === lattice.focusNode) {
+          rCtx.strokeStyle = 'rgba(226, 232, 240, 0.46)';
+          rCtx.lineWidth = 1.4;
+          strokeRoundedRect(rCtx, pt.x - (eRx + 9), pt.y - (eRy + 14), (eRx + 9) * 2, (eRy + 14) * 2, 6);
+        }
+
+        // Reflective Boundary outer golden shell
+        if (md.shell > 0.0) {
+          rCtx.strokeStyle = 'rgba(251, 191, 36, 0.90)';
+          rCtx.lineWidth = 2.6;
+          rCtx.beginPath();
+          rCtx.ellipse(pt.x, pt.y, eRx + 4.5, eRy + 4.5, 0, 0, TWO_PI);
+          rCtx.stroke();
+        }
+
+        // Transient Impulse expanding crimson shockwave halo
+        if (nd.impulseHalo > 0.0) {
+          rCtx.strokeStyle = `rgba(244, 63, 94, ${((1.0 - nd.impulseHalo) * 0.85).toFixed(3)})`;
+          rCtx.lineWidth = 2.3;
+          rCtx.beginPath();
+          rCtx.ellipse(pt.x, pt.y, eRx * (1.0 + nd.impulseHalo * 0.65), eRy * (1.0 + nd.impulseHalo * 0.65), 0, 0, TWO_PI);
+          rCtx.stroke();
+        }
+
+        let rimR = Math.round((0.18 + glow * 0.72) * 255);
+        let rimG = Math.round((0.72 - glow * 0.20) * 255);
+        let rimB = Math.round((0.78 - glow * 0.38) * 255);
+        if (md.damping > 0.0) { rimR = 132; rimG = 204; rimB = 22; }
+        else if (nd.chi < 0)  { rimR = 249; rimG = 115; rimB = 22; }
+        else if (md.pinned > 0.0) { rimR = 125; rimG = 211; rimB = 252; }
+
+        // Outer oblate ergosphere static limit
+        rCtx.fillStyle = `rgba(${rimR}, ${rimG}, ${rimB}, ${((0.10 + glow * 0.16) * alpha).toFixed(3)})`;
+        rCtx.beginPath();
+        rCtx.ellipse(pt.x, pt.y, eRx, eRy, 0, 0, TWO_PI);
+        rCtx.fill();
+
+        rCtx.strokeStyle = `rgba(${rimR}, ${rimG}, ${rimB}, ${alpha.toFixed(2)})`;
+        rCtx.lineWidth = 1.9;
+        rCtx.beginPath();
+        rCtx.ellipse(pt.x, pt.y, eRx, eRy, 0, 0, TWO_PI);
+        rCtx.stroke();
+
+        // Subtle dashed inner Lense-Thirring frame-dragging shear contour
+        rCtx.save();
+        rCtx.setLineDash([3, 4]);
+        rCtx.strokeStyle = `rgba(${rimR}, ${rimG}, ${rimB}, ${(0.30 * alpha).toFixed(3)})`;
+        rCtx.lineWidth = 1.0;
+        rCtx.beginPath();
+        rCtx.ellipse(pt.x, pt.y, (hR + eRx) * 0.52, (hR + eRy) * 0.52, 0, 0, TWO_PI);
+        rCtx.stroke();
+        rCtx.restore();
+
+        // 6 Curved Elliptical Geodesics (Isolated Subpaths -> Zero Stray Connector Lines)
+        const wakeArc = nd.chi * (0.25 + nd.effSpin * 0.40);
+        for (let k = 0; k < 6; k++) {
+          const isOuter = (k & 1) === 1;
+          const frac = isOuter ? 0.78 : 0.38;
+          const rx = hR + 4.5 + Math.max(2.5, (eRx - hR - 6.5)) * frac;
+          const ry = hR + 3.5 + Math.max(2.5, (eRy - hR - 5.5)) * frac;
+          const thHead = (isOuter ? nd.outerGeoPhase : nd.phase) + (k / 6.0) * TWO_PI;
+
+          rCtx.strokeStyle = `rgba(${rimR}, ${rimG}, ${rimB}, ${((isOuter ? 0.64 : 0.86) * alpha).toFixed(3)})`;
+          rCtx.lineWidth = isOuter ? 1.65 : 2.05;
+          rCtx.beginPath();
+          for (let seg = 0; seg <= 6; seg++) {
+            const th = thHead - wakeArc * (seg / 6.0);
+            const gx = pt.x + Math.cos(th) * rx;
+            const gy = pt.y - Math.sin(th) * ry;
+            if (seg === 0) rCtx.moveTo(gx, gy);
+            else rCtx.lineTo(gx, gy);
+          }
+          rCtx.stroke();
+
+          rCtx.fillStyle = isOuter
+            ? `rgba(226, 232, 240, ${alpha.toFixed(2)})`
+            : `rgba(255, 251, 235, ${alpha.toFixed(2)})`;
+          rCtx.beginPath();
+          rCtx.arc(pt.x + Math.cos(thHead) * rx, pt.y - Math.sin(thHead) * ry, isOuter ? 2.0 : 2.4, 0, TWO_PI);
+          rCtx.fill();
+        }
+
+        // Distinct Kerr Event Horizon: Gravitational Lensing Halo + Abyssal Core + Photon Ring + Doppler Crescent
+        const lensGrad = rCtx.createRadialGradient(pt.x, pt.y, hR * 0.85, pt.x, pt.y, hR * 1.48);
+        lensGrad.addColorStop(0.0, `rgba(249, 115, 22, ${(0.38 * alpha).toFixed(3)})`);
+        lensGrad.addColorStop(1.0, 'rgba(249, 115, 22, 0.0)');
+        rCtx.fillStyle = lensGrad;
+        rCtx.beginPath();
+        rCtx.arc(pt.x, pt.y, hR * 1.48, 0, TWO_PI);
+        rCtx.fill();
+
+        const coreGrad = rCtx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, hR);
+        coreGrad.addColorStop(0.0, '#010206');
+        coreGrad.addColorStop(0.76, '#050711');
+        coreGrad.addColorStop(1.0, '#1a0b12');
+        rCtx.fillStyle = coreGrad;
+        rCtx.beginPath();
+        rCtx.arc(pt.x, pt.y, hR, 0, TWO_PI);
+        rCtx.fill();
+
+        const phR = Math.round(236 + Math.min(19, glow * 19));
+        const phG = Math.round(88 + Math.min(82, (glow + nd.irrMassSmooth * 0.5) * 70));
+        const phB = Math.round(52 + Math.min(40, glow * 32));
+        rCtx.strokeStyle = `rgba(${phR}, ${phG}, ${phB}, ${(0.95 * alpha).toFixed(3)})`;
+        rCtx.lineWidth = 1.85;
+        rCtx.beginPath();
+        rCtx.arc(pt.x, pt.y, hR, 0, TWO_PI);
+        rCtx.stroke();
+
+        const doppAng = nd.chi > 0 ? -Math.PI * 0.28 : Math.PI * 1.28;
+        rCtx.strokeStyle = `rgba(255, 237, 213, ${((0.48 + nd.effSpin * 0.40) * alpha).toFixed(3)})`;
+        rCtx.lineWidth = 1.45;
+        rCtx.beginPath();
+        rCtx.arc(pt.x, pt.y, Math.max(2.0, hR - 1.1), doppAng - 0.65, doppAng + 0.65);
+        rCtx.stroke();
+
+        // Node Title & Live Telemetry / Modifier Badges
+        rCtx.textAlign = 'center';
+        rCtx.textBaseline = 'bottom';
+        rCtx.font = fontTitle;
+        rCtx.fillStyle = i === lattice.focusNode ? '#f8fafc' : '#cbd5e1';
+        rCtx.fillText(nd.name, pt.x, pt.y - eRy - 4);
+
+        const tags = [];
+        if (md.shell > 0) tags.push(`SHL ${md.shell.toFixed(1)}`);
+        if (nd.chi < 0) tags.push('CHI-');
+        if (md.projection > 0) tags.push('PROJ');
+        if (md.damping > 0) tags.push('DAMP');
+        if (md.gate > 0) tags.push(`GATE ${md.gate.toFixed(1)}`);
+        if (md.cloak > 0) tags.push('PHM');
+        if (md.pinned > 0) tags.push('PIN');
+        if (md.impulse > 0 || md.impulseRecv > 0) tags.push('IMP');
+        if (md.rowLock > 0) tags.push('LOCK');
+
+        rCtx.textBaseline = 'top';
+        rCtx.font = fontBadge;
+        if (tags.length > 0) {
+          rCtx.fillStyle = '#fbbf24';
+          rCtx.fillText('[' + tags.join('] [') + ']', pt.x, pt.y + eRy + 4);
+        } else {
+          rCtx.fillStyle = '#94a3b8';
+          rCtx.fillText(`Spin ${Math.round(nd.effSpin * 100)}% | E ${Math.round(nd.energy * 100)}%`, pt.x, pt.y + eRy + 4);
+        }
+      }
+
+      rCtx.restore();
+    }
+
+    // Radar Pointer & Double-Click Interaction
+    let radarDragNode = null;
+    let radarDragStartY = 0;
+    let radarDragStartSpin = 0.5;
+
+    function pickRadarNode(clientX, clientY) {
+      const rect = radarCanvas.getBoundingClientRect();
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      let bestIdx = -1;
+      let bestDist = 1e9;
+      for (let i = 0; i < 8; i++) {
+        const pt = nodeRadarPos(rect.width, rect.height, lattice.nodes[i]);
+        const d = Math.hypot(x - pt.x, y - pt.y);
+        if (d < bestDist) { bestDist = d; bestIdx = i; }
+      }
+      return bestDist < Math.max(52, rect.width * 0.14) ? { idx: bestIdx, y } : null;
+    }
+
+    radarCanvas.addEventListener('pointerdown', (ev) => {
+      const hit = pickRadarNode(ev.clientX, ev.clientY);
+      if (hit) {
+        setFocusNode(hit.idx);
+        radarDragNode = hit.idx;
+        radarDragStartY = ev.clientY;
+        radarDragStartSpin = lattice.nodes[hit.idx].spinTarget;
+        radarCanvas.setPointerCapture(ev.pointerId);
+      }
+    });
+
+    radarCanvas.addEventListener('pointermove', (ev) => {
+      if (radarDragNode !== null) {
+        const dy = radarDragStartY - ev.clientY;
+        setStudioParam('spin_' + radarDragNode, radarDragStartSpin + dy * 0.005);
+      }
+    });
+
+    radarCanvas.addEventListener('pointerup', () => { radarDragNode = null; });
+    radarCanvas.addEventListener('pointercancel', () => { radarDragNode = null; });
+
+    radarCanvas.addEventListener('dblclick', (ev) => {
+      const hit = pickRadarNode(ev.clientX, ev.clientY);
+      if (hit) {
+        const nd = lattice.nodes[hit.idx];
+        if (nd.slipProg <= 0.0) {
+          nd.energy = 1.02;
+          logTelemetryEvent('Induced Superradiant Phase-Slip', '#2dd4bf', `Manually drove ${nd.name} across critical saturation threshold (E = 1.02).`);
+        }
+      }
+    });
+
+    // ---------------------------------------------------------------------
+    // 7. DOM UI CONSTRUCTION: SEMAPHORES, 16 VECTOR FADERS & TELEMETRY
+    // ---------------------------------------------------------------------
+    function setFocusNode(idx) {
+      const wrapped = ((Math.round(idx) % 8) + 8) % 8;
+      lattice.focusNode = wrapped;
+      state.focusSelect = wrapped;
+      const badge = document.getElementById('focusBadge');
+      if (badge) badge.textContent = 'FOCUS: ' + lattice.nodes[wrapped].name;
+      for (let i = 0; i < 8; i++) {
+        const key = 'spin_' + i;
+        if (faderElements[key]) faderElements[key].render();
+      }
+      if (faderElements.focusSelect) {
+        faderElements.focusSelect.render();
+      }
+    }
+
+    function setStudioParam(key, rawVal) {
+      const spec = FADER_SPECS[key];
+      if (!spec) return;
+      const clamped = spec.stepped
+        ? Math.round(clamp(rawVal, spec.lo, spec.hi))
+        : clamp(rawVal, spec.lo, spec.hi);
+      state[key] = clamped;
+      spec.apply(clamped);
+      if (typeof spec.nodeIdx === 'number') {
+        setFocusNode(spec.nodeIdx);
+      } else if (faderElements[key]) {
+        faderElements[key].render();
+      }
+    }
+
+    function buildSemaphoreMatrixUI() {
+      const row1 = document.getElementById('semaphoreRow1');
+      const row2 = document.getElementById('semaphoreRow2');
+
+      SEMAPHORE_SPECS.forEach((spec, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.title = spec.tip;
+        btn.className = 'group relative px-2 py-1.5 rounded bg-[#141924] hover:bg-[#1c2333] active:scale-[0.98] border border-slate-800 hover:border-slate-600 text-left transition flex items-center gap-1.5 overflow-hidden';
+
+        const bar = document.createElement('span');
+        bar.className = 'w-1 self-stretch rounded-full shrink-0';
+        bar.style.backgroundColor = spec.color;
+
+        const txt = document.createElement('span');
+        txt.className = 'text-[10px] sm:text-[11px] font-semibold text-slate-200 group-hover:text-white truncate leading-tight';
+        txt.textContent = `${idx + 1}. ${spec.label}`;
+
+        btn.appendChild(bar);
+        btn.appendChild(txt);
+        btn.addEventListener('click', () => triggerSemaphore(idx));
+
+        if (idx < 8) row1.appendChild(btn);
+        else row2.appendChild(btn);
+      });
+    }
+
+    function buildVectorFaderDeck() {
+      const deck = document.getElementById('faderDeck');
+      const svgNS = 'http://www.w3.org/2000/svg';
+
+      FADER_ORDER.forEach((key) => {
+        const spec = FADER_SPECS[key];
+        const wrap = document.createElement('div');
+        wrap.className = 'relative h-full bg-[#121620] rounded-md select-none touch-none cursor-ns-resize overflow-hidden';
+
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('viewBox', '0 0 80 140');
+        svg.setAttribute('preserveAspectRatio', 'none');
+        svg.setAttribute('class', 'w-full h-full block');
+
+        const borderRect = document.createElementNS(svgNS, 'rect');
+        borderRect.setAttribute('x', '1');
+        borderRect.setAttribute('y', '1');
+        borderRect.setAttribute('width', '78');
+        borderRect.setAttribute('height', '138');
+        borderRect.setAttribute('rx', '5');
+        borderRect.setAttribute('fill', 'none');
+        svg.appendChild(borderRect);
+
+        const titleTxt = document.createElementNS(svgNS, 'text');
+        titleTxt.setAttribute('x', '40');
+        titleTxt.setAttribute('y', '15');
+        titleTxt.setAttribute('text-anchor', 'middle');
+        titleTxt.setAttribute('fill', '#e2e8f0');
+        titleTxt.setAttribute('font-size', '9.0');
+        titleTxt.setAttribute('font-weight', '700');
+        titleTxt.textContent = spec.title;
+        svg.appendChild(titleTxt);
+
+        const trackBg = document.createElementNS(svgNS, 'rect');
+        trackBg.setAttribute('x', '32');
+        trackBg.setAttribute('y', '24');
+        trackBg.setAttribute('width', '16');
+        trackBg.setAttribute('height', '82');
+        trackBg.setAttribute('rx', '3');
+        trackBg.setAttribute('fill', '#07090d');
+        trackBg.setAttribute('stroke', '#1e293b');
+        trackBg.setAttribute('stroke-width', '1');
+        svg.appendChild(trackBg);
+
+        const fillRect = document.createElementNS(svgNS, 'rect');
+        fillRect.setAttribute('x', '34');
+        fillRect.setAttribute('width', '12');
+        fillRect.setAttribute('rx', '2');
+        fillRect.setAttribute('fill', spec.color);
+        fillRect.setAttribute('fill-opacity', '0.85');
+        svg.appendChild(fillRect);
+
+        const capRect = document.createElementNS(svgNS, 'rect');
+        capRect.setAttribute('x', '24');
+        capRect.setAttribute('width', '32');
+        capRect.setAttribute('height', '8');
+        capRect.setAttribute('rx', '2.5');
+        capRect.setAttribute('fill', '#f1f5f9');
+        svg.appendChild(capRect);
+
+        const valTxt = document.createElementNS(svgNS, 'text');
+        valTxt.setAttribute('x', '40');
+        valTxt.setAttribute('y', '120');
+        valTxt.setAttribute('text-anchor', 'middle');
+        valTxt.setAttribute('fill', spec.color);
+        valTxt.setAttribute('font-size', '9.6');
+        valTxt.setAttribute('font-weight', '700');
+        svg.appendChild(valTxt);
+
+        const hwTxt = document.createElementNS(svgNS, 'text');
+        hwTxt.setAttribute('x', '40');
+        hwTxt.setAttribute('y', '133');
+        hwTxt.setAttribute('text-anchor', 'middle');
+        hwTxt.setAttribute('fill', '#64748b');
+        hwTxt.setAttribute('font-size', '7.6');
+        hwTxt.textContent = spec.hw;
+        svg.appendChild(hwTxt);
+
+        wrap.appendChild(svg);
+        deck.appendChild(wrap);
+
+        const topPad = 24.0;
+        const trackH = 82.0;
+
+        const render = () => {
+          const val = clamp(state[key], spec.lo, spec.hi);
+          const norm = (val - spec.lo) / (spec.hi - spec.lo);
+          const yPos = topPad + (1.0 - norm) * trackH;
+          const isFocused = (typeof spec.nodeIdx === 'number' && spec.nodeIdx === lattice.focusNode) || key === 'focusSelect';
+
+          borderRect.setAttribute('stroke', isFocused ? spec.color : '#1e293b');
+          borderRect.setAttribute('stroke-width', isFocused ? '2.1' : '1.1');
+
+          if (spec.bipolar) {
+            const zeroY = topPad + 0.5 * trackH;
+            const fTop = Math.min(yPos, zeroY);
+            const fH = Math.max(2.0, Math.abs(yPos - zeroY));
+            fillRect.setAttribute('y', fTop.toFixed(1));
+            fillRect.setAttribute('height', fH.toFixed(1));
+          } else {
+            const fH = Math.max(2.0, (topPad + trackH) - yPos);
+            fillRect.setAttribute('y', yPos.toFixed(1));
+            fillRect.setAttribute('height', fH.toFixed(1));
+          }
+
+          capRect.setAttribute('y', (yPos - 4.0).toFixed(1));
+          valTxt.textContent = spec.fmt(val);
+        };
+
+        const mapPointerToVal = (clientY) => {
+          const rect = wrap.getBoundingClientRect();
+          const relY = ((clientY - rect.top) / Math.max(1, rect.height)) * 140.0;
+          const norm = clamp(1.0 - (relY - topPad) / trackH, 0.0, 1.0);
+          return spec.lo + norm * (spec.hi - spec.lo);
+        };
+
+        let dragging = false;
+        wrap.addEventListener('pointerdown', (ev) => {
+          dragging = true;
+          wrap.setPointerCapture(ev.pointerId);
+          setStudioParam(key, mapPointerToVal(ev.clientY));
+        });
+        wrap.addEventListener('pointermove', (ev) => {
+          if (dragging) setStudioParam(key, mapPointerToVal(ev.clientY));
+        });
+        wrap.addEventListener('pointerup', () => { dragging = false; });
+        wrap.addEventListener('pointercancel', () => { dragging = false; });
+
+        wrap.addEventListener('dblclick', () => {
+          setStudioParam(key, spec.def);
+        });
+
+        wrap.addEventListener('wheel', (ev) => {
+          ev.preventDefault();
+          const dir = ev.deltaY < 0 ? 1 : -1;
+          if (spec.stepped) {
+            setFocusNode(lattice.focusNode + dir);
+          } else {
+            const span = spec.hi - spec.lo;
+            setStudioParam(key, state[key] + dir * span * 0.025);
+          }
+        }, { passive: false });
+
+        faderElements[key] = { render };
+        render();
+      });
+    }
+
+    function logTelemetryEvent(title, colorHex, detail) {
+      const tEl = document.getElementById('hudTitle');
+      const dEl = document.getElementById('hudDetail');
+      const aEl = document.getElementById('hudAccent');
+      if (tEl) tEl.textContent = title;
+      if (dEl) dEl.textContent = detail;
+      if (aEl) aEl.style.backgroundColor = colorHex;
+    }
+
+    function updateAudioStatusUI(label, tone) {
+      const led = document.getElementById('statusLed');
+      const txt = document.getElementById('audioStateLabel');
+      const btn = document.getElementById('btnAudioToggle');
+      if (!led || !txt || !btn) return;
+      txt.textContent = label;
+
+      if (tone === 'emerald') {
+        led.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] shrink-0';
+        txt.className = 'text-emerald-400 font-semibold';
+        btn.textContent = 'Stop Audio DSP';
+        btn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-[0_0_12px_rgba(225,29,72,0.35)] border border-rose-400/40 transition';
+      } else if (tone === 'rose') {
+        led.className = 'w-2.5 h-2.5 rounded-full bg-rose-500 shadow-[0_0_10px_rgba(244,63,94,0.9)] shrink-0';
+        txt.className = 'text-rose-400 font-semibold';
+        btn.textContent = 'Retry Audio DSP';
+      } else {
+        led.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.8)] shrink-0';
+        txt.className = 'text-amber-400 font-semibold';
+        btn.textContent = 'Start Audio DSP';
+        btn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-[0_0_12px_rgba(16,185,129,0.35)] border border-emerald-400/40 transition';
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // 8. TOP BAR CONTROLS, REGIME SWITCHING & WEBMIDI (+ CROSS-ORIGIN BRIDGE)
+    // ---------------------------------------------------------------------
+    const gpuPane = document.getElementById('gpuPane');
+    const btnExitMax = document.getElementById('btnExitMax');
+
+    document.getElementById('btnAudioToggle').addEventListener('click', toggleAudioDSP);
+
+    document.getElementById('btnLayoutToggle').addEventListener('click', (ev) => {
+      radarVisible = !radarVisible;
+      radarPane.classList.toggle('hidden', !radarVisible);
+      gpuPane.classList.toggle('lg:w-[64%]', radarVisible);
+      gpuPane.classList.toggle('lg:w-full', !radarVisible);
+      ev.currentTarget.textContent = radarVisible ? 'View: Split Lab' : 'View: Full Wavefield';
+    });
+
+    function toggleFullscreenGPU() {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+        return;
+      }
+      if (gpuPane.classList.contains('gpu-maximized')) {
+        gpuPane.classList.remove('gpu-maximized');
+        btnExitMax.classList.add('hidden');
+        return;
+      }
+      if (gpuPane.requestFullscreen) {
+        gpuPane.requestFullscreen().then(() => {
+          btnExitMax.classList.remove('hidden');
+        }).catch(() => {
+          gpuPane.classList.add('gpu-maximized');
+          btnExitMax.classList.remove('hidden');
+        });
+      } else {
+        gpuPane.classList.add('gpu-maximized');
+        btnExitMax.classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('btnFullscreenGpu').addEventListener('click', toggleFullscreenGPU);
+    btnExitMax.addEventListener('click', () => {
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      gpuPane.classList.remove('gpu-maximized');
+      btnExitMax.classList.add('hidden');
+    });
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && !gpuPane.classList.contains('gpu-maximized')) {
+        btnExitMax.classList.add('hidden');
+      }
+    });
+    window.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Escape' && gpuPane.classList.contains('gpu-maximized')) {
+        gpuPane.classList.remove('gpu-maximized');
+        btnExitMax.classList.add('hidden');
+      } else if (ev.code === 'BracketLeft' || ev.key === '[' || ev.key === 'ArrowLeft') {
+        setFocusNode(lattice.focusNode - 1);
+      } else if (ev.code === 'BracketRight' || ev.key === ']' || ev.key === 'ArrowRight') {
+        setFocusNode(lattice.focusNode + 1);
+      }
+    });
+
+    // GPU Regime Buttons
+    const regimeBtns = document.querySelectorAll('.regime-btn');
+    const REGIME_DESCRIPTIONS = [
+      ['Regime 1: Ergospheric Lattice', '#14b8a6', 'Lense-Thirring spiral frame-dragging, event horizon shadows, and unified blackbody free-energy color law.'],
+      ['Regime 2: Cymatic Phased Array', '#f59e0b', '8-source acoustic phased array standing-wave mandalas, Chladni nodal lines, and inter-register cross-modes.'],
+      ['Regime 3A: Wormhole Hypergraph (Quasi-Static c = infinity)', '#a855f7', 'Unretarded Biot-Savart chiral dipole superposition exhibiting sharp filaments and instantaneous global saddle-point snapping.'],
+      ['Regime 3B: Wormhole Hypergraph (Causally Retarded)', '#6366f1', 'Relativistic radial retardation phi(t - r/c_s): super-vortex fusion at high stiffness, individual horizons at low stiffness, and chiral shear.']
+    ];
+
+    regimeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeRegime = parseInt(btn.getAttribute('data-regime'), 10) || 0;
+        regimeBtns.forEach((b) => {
+          const isAct = b === btn;
+          b.className = isAct
+            ? 'regime-btn px-2.5 py-1 rounded text-[11px] font-semibold bg-teal-600/90 text-white border border-teal-400/50 transition'
+            : 'regime-btn px-2.5 py-1 rounded text-[11px] font-medium bg-slate-800/90 hover:bg-slate-700 text-slate-300 border border-slate-700 transition';
+        });
+        const info = REGIME_DESCRIPTIONS[activeRegime];
+        logTelemetryEvent(info[0], info[1], info[2]);
+      });
+    });
+
+    // Shared MIDI Byte Decoder (Drives Both Direct WebMIDI & Top-Level Popup Relay)
+    let browseAcc = 0;
+    let forceBridgePopupNextClick = false;
+    let midiBridgeWin = null;
+
+    function processMidiBytes(d0, num, val) {
+      const status = d0 & 0xf0;
+      const chan   = d0 & 0x0f;
+
+      if (status === 0xb0) {
+        const norm = val / 127.0;
+        const bi   = (val - 64.0) / 64.0;
+        if (chan === 0 && num === 4)  setStudioParam('spin_0', 0.05 + norm * 0.95);
+        else if (chan === 0 && num === 7)  setStudioParam('spin_1', 0.05 + norm * 0.95);
+        else if (chan === 0 && num === 11) setStudioParam('spin_2', 0.05 + norm * 0.95);
+        else if (chan === 0 && num === 15) setStudioParam('spin_3', 0.05 + norm * 0.95);
+        else if (chan === 1 && num === 4)  setStudioParam('spin_4', 0.05 + norm * 0.95);
+        else if (chan === 1 && num === 7)  setStudioParam('spin_5', 0.05 + norm * 0.95);
+        else if (chan === 1 && num === 11) setStudioParam('spin_6', 0.05 + norm * 0.95);
+        else if (chan === 1 && num === 15) setStudioParam('spin_7', 0.05 + norm * 0.95);
+        else if (chan === 0 && (num === 33 || num === 34)) setStudioParam('coupling', state.coupling + (val - 64) * 0.008);
+        else if (chan === 6 && num === 23) setStudioParam('coupling', 0.08 + norm * 0.92);
+        else if (chan === 1 && (num === 33 || num === 34)) setStudioParam('torsion', state.torsion + (val - 64) * 0.012);
+        else if (chan === 6 && num === 24) setStudioParam('torsion', bi);
+        else if (chan === 0 && num === 19) setStudioParam('upperGain', norm * 1.30);
+        else if (chan === 1 && num === 19) setStudioParam('lowerGain', norm * 1.30);
+        else if (chan === 6 && num === 31) setStudioParam('cavernGain', norm);
+        else if (chan === 0 && num === 0)  setStudioParam('accretion', 0.10 + (1.0 - norm) * 1.10);
+        else if (chan === 1 && num === 0)  setStudioParam('solitonGain', (1.0 - norm) * 1.25);
+        else if (chan === 6 && (num === 64 || num === 100)) {
+          // Pioneer DDJ-FLX4 Top Rotary BROWSE Encoder (Relative 2's Complement)
+          const delta = val < 64 ? val : (val - 128);
+          browseAcc += delta;
+          if (Math.abs(browseAcc) >= 1) {
+            const step = Math.sign(browseAcc);
+            browseAcc = 0;
+            setFocusNode(lattice.focusNode + step);
+          }
+        }
+      } else if (status === 0x90 && val > 0) {
+        const slot = num % 16;
+        if (num < 112 && slot <= 7) {
+          if (chan === 7) triggerSemaphore(slot);
+          else if (chan === 8 || chan === 9) triggerSemaphore(8 + slot);
+        }
+        if (chan === 6 && (num === 65 || num === 101)) {
+          const fn = lattice.nodes[lattice.focusNode];
+          if (fn.slipProg <= 0.0) {
+            fn.energy = 1.02;
+            logTelemetryEvent('Browse Encoder Phase-Slip', '#2dd4bf', `Triggered superradiant phase-slip on ${fn.name} via BROWSE encoder press.`);
+          }
+        }
+      }
+    }
+
+    // Listen for Relayed MIDI Packets from Top-Level Bridge Popup (Google Sites / Cross-Origin Iframe Bypass)
+    function handleBridgePayload(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      const badge = document.getElementById('midiStatusBadge');
+      const btn = document.getElementById('btnBindMidi');
+      if (payload.type === 'ergo-midi-relay' && Array.isArray(payload.data) && payload.data.length >= 3) {
+        processMidiBytes(payload.data[0], payload.data[1], payload.data[2]);
+      } else if (payload.type === 'ergo-midi-status') {
+        if (badge) {
+          badge.textContent = '• MIDI Bridge: ' + (payload.name || 'Connected');
+          badge.className = 'ml-1.5 text-emerald-300 font-semibold';
+        }
+        if (btn) btn.textContent = 'MIDI Bridged';
+        logTelemetryEvent('WebMIDI Relay Bridge Active', '#34d399', `Receiving live top-level hardware MIDI from ${payload.name || 'controller'} into embedded wavefield.`);
+      }
+    }
+
+    window.addEventListener('message', (ev) => handleBridgePayload(ev.data));
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        const midiBc = new BroadcastChannel('ergospheric-midi-v1');
+        midiBc.onmessage = (ev) => handleBridgePayload(ev.data);
+      }
+    } catch (_) {}
+
+    function isCrossOriginIframe() {
+      if (window.self === window.top) return false;
+      try {
+        void window.top.location.origin;
+        return false;
+      } catch (_) {
+        return true;
+      }
+    }
+
+    function openMidiBridgePopup() {
+      const badge = document.getElementById('midiStatusBadge');
+      if (midiBridgeWin && !midiBridgeWin.closed) {
+        midiBridgeWin.focus();
+        return true;
+      }
+
+      // If hosted on a real HTTPS origin (e.g. GitHub Pages / Cloudflare Pages embedded by URL in Google Sites),
+      // open ?midiBridge=1 on the exact HTTPS origin so Firefox SitePermsAddons installs cleanly.
+      const isDirectHttpsHost =
+        window.location.protocol === 'https:' &&
+        !window.location.hostname.endsWith('googleusercontent.com');
+
+      if (isDirectHttpsHost) {
+        const sep = window.location.search ? '&' : '?';
+        const bridgeUrl = window.location.href.split('#')[0] + sep + 'midiBridge=1';
+        midiBridgeWin = window.open(bridgeUrl, 'ErgoMidiBridge', 'popup=yes,width=460,height=320');
+      } else {
+        // Raw Google Sites "Embed Code" fallback: generate a self-contained Top-Level Blob Relay Window
+        const bridgeHtml = [
+          '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Ergospheric WebMIDI Hardware Bridge</title>',
+          '<style>body{margin:0;padding:18px;background:#0a0c10;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;display:flex;flex-direction:column;gap:12px}',
+          '.card{background:#111622;border:1px solid #1e293b;border-radius:8px;padding:14px}',
+          'h1{margin:0 0 6px;font-size:13px;color:#2dd4bf;text-transform:uppercase;letter-spacing:.06em}',
+          'p{margin:0;font-size:11.5px;line-height:1.5;color:#94a3b8}',
+          'button{padding:9px 14px;border-radius:6px;border:1px solid #6366f1;background:#312e81;color:#e0e7ff;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer}',
+          'button:hover{background:#4338ca}.ok{color:#34d399;font-weight:700}.warn{color:#fbbf24}',
+          '</style></head><body>',
+          '<div class="card"><h1>Top-Level WebMIDI Relay Bridge</h1>',
+          '<p id="st">Escape cross-origin iframe restriction: click below to bind your DDJ-FLX4 / MIDI controller in this top-level window and keep it open in the background.</p></div>',
+          '<button id="btn">Authorize &amp; Relay WebMIDI</button>',
+          '<div class="card"><p id="pkt">Waiting for MIDI authorization...</p></div>',
+          '<scr' + 'ipt>',
+          'let bc=null;try{bc=new BroadcastChannel("ergospheric-midi-v1");}catch(_){}',
+          'function send(msg){if(window.opener&&!window.opener.closed){window.opener.postMessage(msg,"*");}else if(bc){bc.postMessage(msg);}}',
+          'async function start(){',
+          '  const st=document.getElementById("st"),pkt=document.getElementById("pkt");',
+          '  try{',
+          '    const m=await navigator.requestMIDIAccess();',
+          '    const hook=()=>{',
+          '      const names=[];',
+          '      m.inputs.forEach(i=>{names.push(i.name||"MIDI");i.onmidimessage=(e)=>{',
+          '        const d=e.data;if(d&&d.length>=3){send({type:"ergo-midi-relay",data:[d[0],d[1],d[2]]});',
+          '        pkt.innerHTML="<span class=ok>LIVE</span> Ch "+((d[0]&15)+1)+" | #"+d[1]+" | Val "+d[2];}',
+          '      };});',
+          '      const nm=names.find(n=>n.toLowerCase().includes("flx4"))||names[0]||"Armed (Plug Controller)";',
+          '      st.innerHTML="<span class=ok>CONNECTED: "+nm+"</span> — Keep this small bridge window open while performing on Google Sites.";',
+          '      send({type:"ergo-midi-status",name:nm});',
+          '    };',
+          '    hook();m.onstatechange=hook;',
+          '  }catch(err){',
+          '    st.innerHTML="<span class=warn>Firefox HTTPS Origin Note:</span> Firefox requires a standard https:// URL (not Google Sites raw blob) to install its WebMIDI add-on. Host this HTML on GitHub Pages and embed by URL in Google Sites, or open the HTML file directly.";',
+          '    pkt.textContent=String(err.message||err);',
+          '  }',
+          '}',
+          'document.getElementById("btn").onclick=start;start();',
+          '</scr' + 'ipt></body></html>'
+        ].join('');
+
+        const blob = new Blob([bridgeHtml], { type: 'text/html' });
+        const url = URL.createObjectURL(blob);
+        midiBridgeWin = window.open(url, 'ErgoMidiBridge', 'popup=yes,width=460,height=320');
+      }
+
+      if (midiBridgeWin) {
+        if (badge) {
+          badge.textContent = '• MIDI: Bridge Popup Open';
+          badge.className = 'ml-1.5 text-amber-300 font-semibold';
+        }
+        logTelemetryEvent(
+          'WebMIDI Bridge Window Opened',
+          '#818cf8',
+          'Google Sites sandboxes cross-origin iframe WebMIDI. Approve MIDI in the small popup window to stream live DDJ-FLX4 control here.'
+        );
+        return true;
+      }
+      return false;
+    }
+
+    async function bindWebMIDI() {
+      const badge = document.getElementById('midiStatusBadge');
+      const btn = document.getElementById('btnBindMidi');
+
+      if (!navigator.requestMIDIAccess) {
+        badge.textContent = '• MIDI: Unsupported in Browser';
+        logTelemetryEvent('WebMIDI Unavailable', '#f59e0b', 'Browser does not expose navigator.requestMIDIAccess; mouse, wheel, and touch studio controls remain active.');
+        return;
+      }
+
+      // Detect cross-origin iframe blocks (Google Sites omits allow="midi", and Firefox blocks SitePermsAddons in cross-origin subframes)
+      const crossIframe = isCrossOriginIframe();
+      const isFirefox = /firefox/i.test(navigator.userAgent);
+      const policyBlocked = !!(document.permissionsPolicy && typeof document.permissionsPolicy.allowsFeature === 'function' && !document.permissionsPolicy.allowsFeature('midi'));
+
+      if (forceBridgePopupNextClick || (crossIframe && (isFirefox || policyBlocked))) {
+        openMidiBridgePopup();
+        return;
+      }
+
+      try {
+        const access = await navigator.requestMIDIAccess();
+
+        const refreshInputs = () => {
+          const boundNames = [];
+          Array.from(access.inputs.values()).forEach((inp) => {
+            inp.onmidimessage = (ev) => {
+              if (ev.data && ev.data.length >= 3) {
+                processMidiBytes(ev.data[0], ev.data[1], ev.data[2]);
+              }
+            };
+            boundNames.push(inp.name || 'MIDI Input');
+          });
+          if (boundNames.length > 0) {
+            const flx = boundNames.find(n => n.toLowerCase().includes('flx4'));
+            badge.textContent = '• MIDI: ' + (flx || boundNames[0]);
+            badge.className = 'ml-1.5 text-indigo-300 font-semibold';
+            logTelemetryEvent('WebMIDI Bound', '#818cf8', `Listening to ${boundNames.join(', ')} (8 Spin Knobs, Dual Jogs, Faders, BROWSE Focus & 16 Pads).`);
+          } else {
+            badge.textContent = '• MIDI: Armed (No Device)';
+            logTelemetryEvent('WebMIDI Armed', '#94a3b8', 'WebMIDI access granted; connect a Pioneer DDJ-FLX4 or MIDI controller to steer live.');
+          }
+        };
+
+        refreshInputs();
+        access.onstatechange = refreshInputs;
+      } catch (_err) {
+        if (crossIframe) {
+          forceBridgePopupNextClick = true;
+          const opened = openMidiBridgePopup();
+          if (!opened) {
+            badge.textContent = '• MIDI: Click Bridge';
+            if (btn) btn.textContent = 'Pop Out MIDI Bridge';
+            logTelemetryEvent(
+              'Cross-Origin Subframe MIDI Block',
+              '#f59e0b',
+              'Google Sites iframe blocked direct WebMIDI. Click "Pop Out MIDI Bridge" once more to open the top-level hardware relay.'
+            );
+          }
+        } else {
+          badge.textContent = '• MIDI: Blocked';
+          logTelemetryEvent('WebMIDI Permission Denied', '#f59e0b', 'MIDI access was denied; mouse, wheel, and touch controls remain active.');
+        }
+      }
+    }
+
+    document.getElementById('btnBindMidi').addEventListener('click', bindWebMIDI);
+
+    // ---------------------------------------------------------------------
+    // 9. MASTER 60 FPS ANIMATION LOOP (+ LIGHTWEIGHT ?midiBridge=1 MODE)
+    // ---------------------------------------------------------------------
+    const elMetricFps = document.getElementById('metricFps');
+    const elMetricR   = document.getElementById('metricR');
+    const elMetricTau = document.getElementById('metricTau');
+    const elMetricCs  = document.getElementById('metricCs');
+    const elMetricSol = document.getElementById('metricSolitons');
+    const elMeterSub  = document.getElementById('meterSub');
+    const elMeterMid  = document.getElementById('meterMid');
+    const elMeterCav  = document.getElementById('meterCav');
+
+    let lastFrameMs = performance.now();
+    let fpsAccumSec = 0.0;
+    let fpsFrames   = 0;
+
+    function animateLaboratory(nowMs) {
+      const rawDt = (nowMs - lastFrameMs) * 0.001;
+      lastFrameMs = nowMs;
+      const dt = clamp(rawDt, 0.004, 0.04);
+
+      stepPhysics(dt);
+      stepAndRenderWebGL2(dt);
+      renderTopologicalRadar();
+
+      fpsAccumSec += rawDt > 0 ? rawDt : dt;
+      fpsFrames++;
+      if (fpsAccumSec >= 0.20) {
+        elMetricFps.textContent = String(Math.round(fpsFrames / fpsAccumSec));
+        elMetricR.textContent   = (lattice.orderR * 100).toFixed(1) + '%';
+        elMetricTau.textContent = lattice.tripSec.toFixed(1) + 's';
+        elMetricCs.textContent  = lattice.cs.toFixed(2);
+        elMetricSol.textContent = String(lattice.solitons.length);
+
+        elMeterSub.style.width = clamp(lattice.subRms * 260, 0, 100).toFixed(1) + '%';
+        elMeterMid.style.width = clamp(lattice.midRms * 320, 0, 100).toFixed(1) + '%';
+        elMeterCav.style.width = clamp(lattice.cavernRms * 280, 0, 100).toFixed(1) + '%';
+
+        fpsAccumSec = 0.0;
+        fpsFrames   = 0;
+      }
+
+      requestAnimationFrame(animateLaboratory);
+    }
+
+    // Boot Sequence on Window Load (Checks for ?midiBridge=1 Companion Mode First)
+    window.onload = function () {
+      const params = new URLSearchParams(window.location.search || '');
+      if (params.get('midiBridge') === '1') {
+        document.body.className = 'min-h-screen bg-[#0a0c10] text-slate-200 font-mono p-4 flex flex-col justify-center gap-3';
+        document.body.innerHTML =
+          '<div class="bg-[#10141d] border border-slate-800 rounded-lg p-4 shadow-lg flex flex-col gap-2.5">' +
+            '<div class="text-xs font-bold tracking-wider text-teal-300 uppercase">Ergospheric WebMIDI Hardware Relay Bridge</div>' +
+            '<div id="brStatus" class="text-xs text-slate-300 leading-relaxed">Click below to authorize WebMIDI in this top-level HTTPS window. Keep this small window open in the background while performing on Google Sites.</div>' +
+            '<button id="brBtn" class="px-3 py-2 rounded-md text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white border border-indigo-400/40 transition self-start">Authorize &amp; Stream WebMIDI</button>' +
+            '<div id="brPkt" class="text-[11px] text-slate-400 bg-[#090c12] border border-slate-800/80 rounded px-2.5 py-1.5">Waiting for MIDI input...</div>' +
+          '</div>';
+
+        let bc = null;
+        try { bc = new BroadcastChannel('ergospheric-midi-v1'); } catch (_) {}
+        const relay = (msg) => {
+          if (window.opener && !window.opener.closed) window.opener.postMessage(msg, '*');
+          else if (bc) bc.postMessage(msg);
+        };
+        const connectBridge = async () => {
+          const st = document.getElementById('brStatus');
+          const pk = document.getElementById('brPkt');
+          try {
+            const m = await navigator.requestMIDIAccess();
+            const bindAll = () => {
+              const names = [];
+              m.inputs.forEach((inp) => {
+                names.push(inp.name || 'MIDI');
+                inp.onmidimessage = (ev) => {
+                  const d = ev.data;
+                  if (d && d.length >= 3) {
+                    relay({ type: 'ergo-midi-relay', data: [d[0], d[1], d[2]] });
+                    pk.textContent = `LIVE • Ch ${(d[0] & 0x0f) + 1} | #${d[1]} | Val ${d[2]}`;
+                    pk.className = 'text-[11px] text-emerald-300 bg-[#090c12] border border-emerald-800/60 rounded px-2.5 py-1.5';
+                  }
+                };
+              });
+              const chosen = names.find(n => n.toLowerCase().includes('flx4')) || names[0] || 'Armed (Connect Controller)';
+              st.textContent = `CONNECTED: ${chosen} — Streaming live MIDI into your Google Sites embed.`;
+              st.className = 'text-xs text-emerald-300 font-semibold leading-relaxed';
+              relay({ type: 'ergo-midi-status', name: chosen });
+            };
+            bindAll();
+            m.onstatechange = bindAll;
+          } catch (err) {
+            st.textContent = 'WebMIDI Error: ' + (err.message || err);
+            st.className = 'text-xs text-amber-300 leading-relaxed';
+          }
+        };
+        document.getElementById('brBtn').addEventListener('click', connectBridge);
+        connectBridge();
+        return;
+      }
+
+      buildSemaphoreMatrixUI();
+      buildVectorFaderDeck();
+      initWebGL2();
+      setFocusNode(0);
+      lastFrameMs = performance.now();
+      requestAnimationFrame(animateLaboratory);
+    };
+  })();
+  </script>
+</body>
+</html>
