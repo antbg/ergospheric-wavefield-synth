@@ -4222,7 +4222,7 @@ void main() {
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
-    // === END OF CHUNK 4 OF 5 (PASTE CHUNK 5 DIRECTLY BELOW THIS LINE) ===    // === START OF CHUNK 5 OF 5 ===
+    // === END OF CHUNK 4 OF 5 (PASTE CHUNK 5 DIRECTLY BELOW THIS LINE) ===    // === START OF CHUNK 5a OF 6 ===
     // =====================================================================
     // SECTION 6: VARIABLE-N 7-LAYER TOPOLOGICAL RADAR ENGINE (CANVAS 2D)
     // =====================================================================
@@ -4230,6 +4230,7 @@ void main() {
     const radarCanvas = document.getElementById('radarCanvas');
     const rCtx        = radarCanvas.getContext('2d');
     let radarVisible  = true;
+    let drawAutonomyRadarOverlay = null; // Wired by Section 9 (Chunk 5b)
 
     function radarProjectXY(w, h, x, y) {
       const mix      = clamp(state.radarIsoMix, 0.0, 1.0);
@@ -4617,7 +4618,6 @@ void main() {
           rCtx.restore();
         }
 
-        // Horizon Valves
         if (md.srcBeacon > 0) {
           rCtx.fillStyle = 'rgba(253,224,71,0.18)';
           for (let b = 0; b < 2; b++) {
@@ -4795,7 +4795,6 @@ void main() {
         rCtx.lineWidth = (1.45 + mIrr * 0.65) * dClamp;
         rCtx.beginPath(); rCtx.arc(pt.x, pt.y, hR, doppAng - 0.65, doppAng + 0.65); rCtx.stroke();
 
-        // Satellite Fission (+1) Orbiting Kerr Moonlet
         if (md.satTimer > 0) {
           const sa = nd.satPhase || 0.0, sx = pt.x + Math.cos(sa) * (eRx + 10), sy = pt.y - Math.sin(sa) * (eRy + 10), sr = 4.0 * dClamp;
           rCtx.strokeStyle = 'rgba(45,230,204,0.68)'; rCtx.lineWidth = 1.35;
@@ -4804,7 +4803,6 @@ void main() {
           rCtx.strokeStyle = '#2dd4bf'; rCtx.lineWidth = 1.6; rCtx.beginPath(); rCtx.arc(sx, sy, sr, 0, TWO_PI); rCtx.stroke();
         }
 
-        // Node Title & Telemetry Badges
         rCtx.textAlign = 'center'; rCtx.textBaseline = 'bottom';
         rCtx.font = fontNode;
         rCtx.fillStyle = i === lattice.focusNode ? '#ffffff' : '#cbd5e1';
@@ -5079,6 +5077,12 @@ void main() {
             }
         }
       }
+
+      // LAYER 8 (Autonomy Overlay): Operator Solitons, Quorums, Bath N* Pill & Budding/Pinch Rings
+      if (drawAutonomyRadarOverlay) {
+        drawAutonomyRadarOverlay(rCtx, cw, ch, pts, cellR, densitySc, dClamp, nowSec, edgeCtrl, quadPt);
+      }
+
       rCtx.restore();
     }
 
@@ -5144,7 +5148,6 @@ void main() {
       elFocusBadge.textContent = 'FOCUS: ' + lattice.nodes[fIdx].name + ' \u2022 ' + (lattice.graphTopo || 'native').toUpperCase();
     }
 
-    // Build 2x8 Active-Lit Semaphore Pad Matrix
     function buildPadMatrixUI() {
       const r1 = document.getElementById('semaphoreRow1'), r2 = document.getElementById('semaphoreRow2');
       for (let slot = 0; slot < 16; slot++) {
@@ -5239,7 +5242,6 @@ void main() {
       });
     };
 
-    // Build Variable-N 16-Channel SVG Vector Fader Deck
     function buildVectorFaderDeck() {
       const deck  = document.getElementById('faderDeck');
       const svgNS = 'http://www.w3.org/2000/svg';
@@ -5617,9 +5619,907 @@ void main() {
         else if (badge) badge.textContent = ' \u2022 MIDI: Blocked';
       }
     }
+    // === END OF CHUNK 5a OF 6 (PASTE CHUNK 5b DIRECTLY BELOW THIS LINE) ===    // === START OF CHUNK 5b OF 6 ===
+    // =====================================================================
+    // SECTION 9: CLOSED-ECOLOGY & ERGODIC AUTOPOIETIC AGENCY ENGINE
+    // =====================================================================
+    state.autonomyOn = false;
+
+    // Adjoint / Dual Operator Map when an Operator Soliton bounces off `CONJ-RFL`
+    const CONJUGATE_OP_MAP = {
+      3: 4,     // LOC-DMP  (Damping)       -> VIT-RST  (Homeostatic Restore)
+      22: 6,    // Q-BRCH   (Breach)        -> Q-GATE   (Containment Gate)
+      104: 120, // E-SIPH   (Inward Siphon) -> E-DIST   (Outward Distribute)
+      120: 104, // E-DIST   (Outward Gift)  -> E-SIPH   (Inward Siphon)
+      12: 13,   // VIS-PIN  (Viscous Pin)   -> SHK-IMP  (Shock Overdrive)
+      46: 57,   // BRT-PIN  (Brittle Pin)   -> IMP-MAT  (Impedance Match)
+      28: 13,   // CAP-HIB  (Hibernation)   -> SHK-IMP  (Shock Overdrive)
+      72: 73,   // SUB-2X   (Octave Halve)  -> OVR-2X   (Octave Double)
+      73: 72    // OVR-2X   (Octave Double) -> SUB-2X   (Octave Halve)
+    };
+
+    const autoEngine = {
+      globalCooldown:   0.0,
+      cobordCooldown:   0.0,
+      buoyancyCooldown: 0.0,
+      rescueCooldown:   0.0,
+      nCap:             8.25,
+      quorumCharge:     null,
+      impendingOps:     []
+    };
+
+    function carryingCapacity() {
+      return clamp(2.2 + 11.2 * state.accretion, 2.2, 16.0);
+    }
+
+    function ensureNodeMeta(nd) {
+      const degMod = modPos(nd.pitchStep !== undefined ? nd.pitchStep : 0, 8);
+      const prov   = [0.10, 0.92, 0.18, 0.78, 0.12, 0.95, 0.20, 0.85][degMod];
+      if (!nd.uid) nd.uid = uidCounter++;
+      if (!nd.auto) {
+        nd.auto = {
+          provocateur: prov,
+          cooldown:    0.6 + degMod * 0.12,
+          degeneracy:  0.0,
+          collapseTau: 0.0,
+          fissionTau:  0.0,
+          avgEnergy:   clamp(nd.energy, 0.15, 0.85),
+          fluxInRate:  0.0,
+          dLoc:        0.0,
+          rLoc:        0.5,
+          psiLoc:      0.0,
+          reZ:         0.0,
+          imZ:         0.0,
+          sigCol:      0.0,
+          sigRad:      0.0,
+          sigShear:    0.0,
+          sigDeg:      0.0
+        };
+      } else {
+        nd.auto.provocateur = prov;
+      }
+      return nd.auto;
+    }
+
+    function findNodeIdxByUid(uid) {
+      if (!uid) return -1;
+      const nodes = lattice.nodes;
+      for (let i = 0; i < nodes.length; i++) {
+        if (nodes[i].uid === uid) return i;
+      }
+      return -1;
+    }
+
+    // Hydrodynamic Vortex Buoyancy: swaps adjacent Deque slots while keeping
+    // instantaneous (x, y) & uid so sinking vortices glide visibly & clicklessly!
+    function swapAdjacentNodes(idxA, idxB) {
+      const nodes = lattice.nodes, n = nodes.length;
+      if (idxA < 0 || idxB < 0 || idxA >= n || idxB >= n || idxA === idxB) return;
+
+      const tmpNode = nodes[idxA];
+      nodes[idxA] = nodes[idxB];
+      nodes[idxB] = tmpNode;
+
+      const edges = lattice.edges, gauge = lattice.gaugeAlpha;
+      const remap = (k) => (k === idxA ? idxB : (k === idxB ? idxA : k));
+
+      if (edges && edges.length === n) {
+        const tmpRow = edges[idxA]; edges[idxA] = edges[idxB]; edges[idxB] = tmpRow;
+        for (let r = 0; r < n; r++) {
+          const tv = edges[r][idxA]; edges[r][idxA] = edges[r][idxB]; edges[r][idxB] = tv;
+        }
+      }
+      if (gauge && gauge.length === n) {
+        const tmpG = gauge[idxA]; gauge[idxA] = gauge[idxB]; gauge[idxB] = tmpG;
+        for (let r = 0; r < n; r++) {
+          const gv = gauge[r][idxA]; gauge[r][idxA] = gauge[r][idxB]; gauge[r][idxB] = gv;
+        }
+      }
+
+      lattice.solitons.forEach(sol => { sol.from = remap(sol.from); sol.to = remap(sol.to); });
+      nodes.forEach(nd => {
+        if (nd.mergePartner !== null) nd.mergePartner = remap(nd.mergePartner);
+        nd.iceTargetNode = remap(nd.iceTargetNode || 0);
+      });
+      lattice.focusNode = remap(lattice.focusNode);
+      state.focusSelect = lattice.focusNode;
+      lattice.starHub   = remap(lattice.starHub || 0);
+      if (lattice.dyadFocus !== null) lattice.dyadFocus = remap(lattice.dyadFocus);
+
+      relabelNodes();
+      syncFaderSpecs();
+    }
+
+    function execScopedSemaphore(targetIdx, opIdx, headerPrefix, reasonDetail) {
+      const nodes = lattice.nodes, n = nodes.length;
+      if (n === 0) return;
+      const tClp     = clamp(targetIdx, 0, n - 1);
+      const savedFoc = clamp(lattice.focusNode, 0, n - 1);
+      const sp       = SEM_SPECS_128[clamp(opIdx | 0, 0, 127)];
+
+      lattice.focusNode = tClp;
+      state.focusSelect = tClp;
+      triggerSemaphore(opIdx);
+
+      lattice.focusNode = clamp(savedFoc, 0, Math.max(0, lattice.nodes.length - 1));
+      state.focusSelect = lattice.focusNode;
+      updateFocusBadge();
+
+      if (sp && logTelemetryEvent) {
+        logTelemetryEvent(headerPrefix + ' -> [' + sp.acro + '] ' + sp.name, sp.col, reasonDetail || sp.tip);
+      }
+    }
+
+    function launchOperatorSoliton(srcIdx, dstIdx, opIdx, mirrCost, stressTag) {
+      const nodes = lattice.nodes, n = nodes.length;
+      const sp = SEM_SPECS_128[opIdx];
+      if (!sp || srcIdx === dstIdx || srcIdx < 0 || dstIdx < 0 || srcIdx >= n || dstIdx >= n) return;
+
+      const srcNd   = nodes[srcIdx];
+      const dstNd   = nodes[dstIdx];
+      const prevCnt = lattice.solitons.length;
+
+      srcNd.irrMass = Math.max(0.0, srcNd.irrMass - mirrCost);
+      emitSoliton(srcIdx, dstIdx, 0.44, false, true, sp.col, 0.86);
+
+      if (lattice.solitons.length > prevCnt) {
+        const sol = lattice.solitons[lattice.solitons.length - 1];
+        sol.isOpSoliton  = true;
+        sol.opIdx        = opIdx;
+        sol.opAcro       = sp.acro;
+        sol.opCol        = sp.col;
+        sol.casterUid    = srcNd.uid;
+        sol.wasReflected = false;
+        sol.stressTag    = stressTag;
+
+        padFlashUntil[opIdx] = performance.now() * 0.001 + 0.20;
+        if (syncPadBankUI) syncPadBankUI(false);
+        if (syncMidiLeds) syncMidiLeds(false);
+        if (logTelemetryEvent) {
+          logTelemetryEvent(
+            '[AUTO-SOLITON] ' + srcNd.shortLabel + ' ==[' + sp.acro + ']=> ' + dstNd.shortLabel,
+            sp.col,
+            'Spent -' + mirrCost.toFixed(2) + ' M_irr (' + stressTag + '); operator in causal transit at c_s.'
+          );
+        }
+      }
+    }
+
+    function evaluateTier1And2(nCap) {
+      const nodes    = lattice.nodes, n = nodes.length;
+      const edges    = lattice.edges, gauge = lattice.gaugeAlpha;
+      const crowded  = n > (nCap + 0.45);
+      const underCap = n < (nCap - 0.55);
+      let bestNode = -1, bestAction = 0.0, didCast = false;
+
+      for (let i = 0; i < n; i++) {
+        const nd     = nodes[i], md = nd.mods, au = nd.auto;
+        const isEdge = (i === 0) || (i === n - 1);
+        const minM   = (underCap && isEdge && au.sigCol < 0.58) ? 0.54 : 0.28;
+        const free   = md.amp <= 0 && md.sleep <= 0 && md.pinned <= 0 && md.brittle <= 0;
+        if (free && au.cooldown <= 0.0 && nd.irrMass >= minM) {
+          const maxSig = Math.max(au.sigCol, au.sigRad, au.sigShear, au.sigDeg);
+          const act    = (0.35 + 0.65 * nd.irrMass) * maxSig;
+          if (maxSig >= 0.48 && act > bestAction) {
+            bestAction = act;
+            bestNode   = i;
+          }
+        }
+      }
+
+      if (bestNode < 0) return false;
+
+      const i        = bestNode;
+      const nd       = nodes[i], md = nd.mods, au = nd.auto;
+      const prov     = au.provocateur;
+      const phaseMod = wrapTwoPi(nd.phase) / TWO_PI;
+      const cCol     = au.sigCol, cRad = au.sigRad, cShr = au.sigShear, cDeg = au.sigDeg;
+      const dom      = Math.max(cCol, cRad, cShr, cDeg);
+
+      let richNbr = -1, richScore = 0.24;
+      let needNbr = -1, needScore = 0.32;
+      let foeNbr  = -1, foeScore  = 0.16;
+      let allyNbr = -1, allyScore = 0.20;
+
+      for (let j = 0; j < n; j++) {
+        if (j === i) continue;
+        const wOut = edges[i][j], wIn = edges[j][i];
+        if (wOut > 0.08 || wIn > 0.08) {
+          const oth   = nodes[j];
+          const align = Math.cos(oth.phase - nd.phase - gauge[j][i]);
+          const rSc   = wIn * (oth.energy - 0.26);
+          const nSc   = wOut * ((1.0 - oth.weight) + Math.max(0.0, 0.32 - oth.energy)) * (0.5 + 0.5 * align);
+          const fSc   = (wIn + wOut) * 0.5 * ((oth.chi !== nd.chi ? 0.70 : 0.0) + 0.50 * (1.0 - align));
+          const aSc   = (wIn + wOut) * 0.5 * align * oth.weight;
+
+          if (rSc > richScore) { richScore = rSc; richNbr = j; }
+          if (nSc > needScore) { needScore = nSc; needNbr = j; }
+          if (fSc > foeScore)  { foeScore  = fSc; foeNbr  = j; }
+          if (aSc > allyScore) { allyScore = aSc; allyNbr = j; }
+        }
+      }
+
+      if (dom === cCol) {
+        if (nd.energy < 0.22 && nd.irrMass >= 0.20) {
+          execScopedSemaphore(i, 107, '[AUTO \u00B7 ' + nd.shortLabel + ']', 'Starvation deficit=' + cCol.toFixed(2) + ': metabolized M_irr reserve via Hawking Bleed!');
+          didCast = true;
+        } else if (richNbr >= 0 && nd.irrMass >= 0.28 && (crowded || prov > 0.45 || nd.energy < 0.16)) {
+          launchOperatorSoliton(i, richNbr, 104, 0.10, 'Resource Siphon=' + cCol.toFixed(2));
+          didCast = true;
+        } else if (!crowded && allyNbr >= 0 && nd.irrMass >= 0.28 && lattice.dyadTimer <= 0.0) {
+          launchOperatorSoliton(i, allyNbr, 39, 0.10, 'Binding Dyad Lifeline');
+          didCast = true;
+        } else if (au.dLoc < 0.28 && md.satTimer <= 0.0 && !crowded) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 108, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Low conductance D=' + au.dLoc.toFixed(2) + ': pinched off orbital satellite (+1).');
+          didCast = true;
+        } else if (md.impMatch <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 57, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Opened reflectionless Impedance Match horn to harvest wave flux.');
+          didCast = true;
+        }
+      } else if (dom === cRad) {
+        if (!crowded && needNbr >= 0 && nd.irrMass >= 0.28 && prov < 0.62) {
+          launchOperatorSoliton(i, needNbr, 120, 0.09, 'Sharing surplus E_rot -> ally');
+          didCast = true;
+        } else if (foeNbr >= 0 && md.conjMir <= 0.0 && prov >= 0.48) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.09);
+          execScopedSemaphore(i, 56, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.09 M]', 'Bombardment load=' + cRad.toFixed(2) + ': armed Phase-Conjugate Mirror!');
+          didCast = true;
+        } else if (nd.energy > 0.78 && nd.irrMass < 0.72 && phaseMod < 0.65) {
+          execScopedSemaphore(i, 106, '[AUTO \u00B7 ' + nd.shortLabel + ' +M_irr]', 'Crystallized excess E_rot into permanent horizon mass M_irr.');
+          didCast = true;
+        } else if (md.balShield <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 40, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Bombardment=' + cRad.toFixed(2) + ': raised Ballistic Packet Shield.');
+          didCast = true;
+        } else if (md.gate <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 6, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Bottled super-critical free energy inside Threshold Q-Gate (1.42).');
+          didCast = true;
+        }
+      } else if (dom === cShr) {
+        if (foeNbr >= 0 && nd.irrMass >= 0.30 && (crowded || prov > 0.45 || phaseMod > 0.50)) {
+          const foe = nodes[foeNbr], hetClash = foe.chi !== nd.chi;
+          let opChoice = 12;
+          if (foe.mods.shell > 0.0) opChoice = 22;
+          else if (crowded && foe.mods.damping <= 0.0 && (prov > 0.40 || cShr > 0.56)) opChoice = 3;
+          else if (crowded && foe.energy > 0.34) opChoice = 104;
+          else if (hetClash && prov > 0.78 && cShr > 0.78) opChoice = 3;
+          else if (hetClash) opChoice = 1;
+          else if (phaseMod < 0.52) opChoice = 2;
+          launchOperatorSoliton(i, foeNbr, opChoice, 0.11, 'Shear=' + cShr.toFixed(2));
+          didCast = true;
+        } else if (prov < 0.35 && md.gyro <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 42, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Shear=' + cShr.toFixed(2) + ': engaged 4x Gyroscopic Flywheel Inertia.');
+          didCast = true;
+        } else if (prov >= 0.75 && md.repel <= 0.0 && phaseMod > 0.55) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 37, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Shear=' + cShr.toFixed(2) + ': flipped local coupling K < 0 (pi-splay).');
+          didCast = true;
+        } else if (md.faraday <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, 41, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Shear=' + cShr.toFixed(2) + ': raised Faraday Screen against continuous pull.');
+          didCast = true;
+        } else if (md.shell <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.09);
+          execScopedSemaphore(i, 0, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.09 M]', 'Shear=' + cShr.toFixed(2) + ': raised golden Reflective Shell.');
+          didCast = true;
+        }
+      } else {
+        au.degeneracy = 0.0;
+        if (allyNbr >= 0 && nd.irrMass >= 0.36 && prov < 0.35 && md.merger <= 0.0) {
+          launchOperatorSoliton(i, allyNbr, 109, 0.11, 'Degeneracy break -> Binary Merger');
+          didCast = true;
+        } else if (prov >= 0.65) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.09);
+          execScopedSemaphore(i, 1, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.09 M]', 'Rank-1 degeneracy=' + cDeg.toFixed(2) + ': spontaneous Z2 chiral symmetry break!');
+          didCast = true;
+        } else if (nd.irrMass >= 0.52 && md.srcBeacon <= 0.0) {
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.09);
+          execScopedSemaphore(i, 60, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.09 M]', 'High-mass anchor asserted Master Clock Beacon pacemaker.');
+          didCast = true;
+        } else {
+          const degOp = phaseMod < 0.5 ? 70 : 73;
+          nd.irrMass = Math.max(0.0, nd.irrMass - 0.08);
+          execScopedSemaphore(i, degOp, '[AUTO \u00B7 ' + nd.shortLabel + ' -0.08 M]', 'Injected topological excitation to break rank-1 phase degeneracy.');
+          didCast = true;
+        }
+      }
+
+      if (didCast) {
+        au.cooldown = 2.2;
+        autoEngine.globalCooldown = 0.95;
+      }
+      return didCast;
+    }
+
+    // Option B — Ergodic 3-Node Quorum Evaluator (Escapes Ring Basins!)
+    function evaluateQuorum(nCap) {
+      const nodes = lattice.nodes, n = nodes.length;
+      if (n < 3) return false;
+      const edges = lattice.edges, gauge = lattice.gaugeAlpha;
+      let bestTriad = null, bestQScore = 0.0;
+
+      for (let hub = 0; hub < n; hub++) {
+        const nH = nodes[hub];
+        if (nH.irrMass >= 0.42 && nH.weight >= 0.58 && nH.mods.amp <= 0) {
+          const allies = [hub];
+          for (let j = 0; j < n; j++) {
+            if (j !== hub && (edges[hub][j] + edges[j][hub]) > 0.16) {
+              const nJ = nodes[j];
+              const align = Math.cos(nJ.phase - nH.phase - gauge[j][hub]);
+              if (align > 0.78 && nJ.irrMass >= 0.38 && nJ.weight >= 0.52) allies.push(j);
+            }
+          }
+          if (allies.length >= 3) {
+            const triad = allies.slice(0, 3);
+            const qSc   = triad.reduce((s, idx) => s + nodes[idx].irrMass, 0.0);
+            if (qSc > bestQScore) { bestQScore = qSc; bestTriad = triad; }
+          }
+        }
+      }
+
+      if (!bestTriad) return false;
+
+      const hubNode   = nodes[bestTriad[0]];
+      const hubProv   = hubNode.auto.provocateur;
+      const curTopo   = lattice.graphTopo || 'native';
+      const onRing    = (curTopo === 'c8Ring') || (curTopo === 'dirCyc');
+      const meanAvgE  = bestTriad.reduce((s, k) => s + nodes[k].auto.avgEnergy, 0.0) / 3.0;
+      const meanShr   = bestTriad.reduce((s, k) => s + nodes[k].auto.sigShear, 0.0) / 3.0;
+      const meanDeg   = bestTriad.reduce((s, k) => s + nodes[k].auto.sigDeg, 0.0) / 3.0;
+      const hasHetDef = nodes.some(nd => nd.chi < 0);
+      const phSelect  = wrapTwoPi(hubNode.phase) / TWO_PI;
+      const canRescue = n <= (nCap + 0.4) && meanAvgE > 0.44 && autoEngine.rescueCooldown <= 0.0;
+
+      let allyDying = false;
+      if (canRescue) {
+        for (let m = 0; m < n; m++) {
+          const nm = nodes[m];
+          if (nm.weight < 0.28 && nm.chi === hubNode.chi && bestTriad.some(k => edges[k][m] > 0.10)) {
+            allyDying = true; break;
+          }
+        }
+      }
+
+      let qOp = null, qReason = '', isRescue = false;
+
+      if (allyDying) {
+        qOp = phSelect < 0.65 ? 4 : 20;
+        qReason = 'Surplus homochiral coalition rescued ally (within bath capacity N*)';
+        isRescue = true;
+      } else if (meanDeg > 0.52) {
+        if (onRing) {
+          if (!lattice.berryFluxActive && phSelect < 0.26) qOp = 36;
+          else if (hubProv >= 0.55) qOp = phSelect < 0.58 ? 5 : (phSelect < 0.80 ? 35 : 34);
+          else qOp = phSelect < 0.62 ? -1 : 64;
+        } else if (curTopo !== 'native') {
+          qOp = phSelect < 0.38 ? -1 : (phSelect < 0.64 ? 33 : (phSelect < 0.84 ? 64 : 54));
+        } else {
+          if (!lattice.berryFluxActive && phSelect < 0.28) qOp = 36;
+          else qOp = phSelect < 0.52 ? 64 : (phSelect < 0.72 ? 33 : (phSelect < 0.88 ? 5 : 35));
+        }
+        bestTriad.forEach(k => { nodes[k].auto.degeneracy = 0.0; });
+        qReason = 'Ergodic quorum broke stagnation out of ' + curTopo;
+      } else if (meanShr > 0.48) {
+        if (hasHetDef && hubNode.chi > 0 && phSelect < 0.42) qOp = 43;
+        else if (Math.abs(state.torsion) > 0.08 && lattice.specMode !== 'farQnt') qOp = 76;
+        else if (lattice.berryFluxActive && phSelect < 0.30) qOp = 52;
+        else if (n > (nCap + 0.9)) qOp = (curTopo !== 'chimK4' && phSelect < 0.48) ? 35 : 54;
+        else if (hubNode.irrMass >= 0.70 && curTopo !== 'k17Star' && phSelect < 0.34) qOp = 48;
+        else if (onRing) {
+          if (curTopo === 'dirCyc' && phSelect < 0.36) qOp = 49;
+          else qOp = phSelect < 0.72 ? -1 : 38;
+        } else if (curTopo !== 'native' && phSelect < 0.36) qOp = -1;
+        else qOp = phSelect < 0.68 ? 38 : 32;
+        qReason = 'Constitutional quorum re-routed shear from ' + curTopo;
+      }
+
+      if (qOp !== null && (qOp === -1 || SEM_SPECS_128[qOp])) {
+        const acroStr = qOp === -1 ? 'NAT-MET' : SEM_SPECS_128[qOp].acro;
+        const colStr  = qOp === -1 ? '#38bdf8' : SEM_SPECS_128[qOp].col;
+        if (isRescue) autoEngine.rescueCooldown = 6.5;
+        autoEngine.quorumCharge = {
+          uids:   bestTriad.map(k => nodes[k].uid),
+          opIdx:  qOp,
+          acro:   acroStr,
+          col:    colStr,
+          reason: qReason,
+          age:    0.0,
+          dur:    0.68
+        };
+        autoEngine.globalCooldown = 1.35;
+        return true;
+      }
+      return false;
+    }
+
+    function evaluateCobordisms(dTau, nCap) {
+      const nodes    = lattice.nodes, n = nodes.length;
+      const rho      = n / Math.max(1.0, nCap);
+      const crowdEx  = Math.max(0.0, rho - 0.85);
+      const reqMirr  = clamp(0.56 + 0.34 * crowdEx, 0.54, 0.96);
+      const reqAvgE  = clamp(0.42 + 0.30 * crowdEx, 0.40, 0.88);
+      const allowBud = n < (nCap - 0.15);
+
+      for (let i = 0; i < n; i++) {
+        const nd = nodes[i], au = nd.auto;
+        const collapsing = nd.weight < 0.22 || (au.avgEnergy < 0.12 && nd.irrMass < 0.06 && nd.weight < 0.44);
+        const extremal   = allowBud && (i === 0 || i === n - 1) &&
+                           nd.irrMass >= reqMirr && au.avgEnergy >= reqAvgE &&
+                           nd.weight >= 0.84 && nd.mods.damping <= 0.0 && au.sigCol < 0.28;
+
+        au.collapseTau = collapsing ? Math.min(4.0, au.collapseTau + dTau) : Math.max(0.0, au.collapseTau - dTau * 1.10);
+        au.fissionTau  = extremal   ? Math.min(3.0, au.fissionTau + dTau)  : Math.max(0.0, au.fissionTau - dTau * 0.75);
+      }
+
+      // Hydrodynamic Buoyancy Drift: sinking interior vortices drift toward Deque boundary
+      if (autoEngine.buoyancyCooldown <= 0.0 && n >= 4) {
+        for (let k = 1; k <= n - 2; k++) {
+          if (nodes[k].auto.collapseTau >= 0.40) {
+            const dir = k < n * 0.5 ? -1 : 1, nbr = k + dir;
+            if (nodes[nbr].auto.collapseTau < nodes[k].auto.collapseTau - 0.08) {
+              swapAdjacentNodes(k, nbr);
+              autoEngine.buoyancyCooldown = 0.22;
+            }
+            break;
+          }
+        }
+      }
+
+      if (autoEngine.cobordCooldown > 0.0) return false;
+
+      // 1. Schwarzschild Boundary Evaporation (dN = -1)
+      if (n > MIN_NODES) {
+        const frontDead = nodes[0].auto.collapseTau >= 1.05;
+        const backDead  = nodes[n - 1].auto.collapseTau >= 1.05;
+        if (frontDead || backDead) {
+          const side   = frontDead ? 'front' : 'back';
+          const victim = frontDead ? nodes[0].shortLabel : nodes[n - 1].shortLabel;
+          popDeque(side);
+          autoEngine.cobordCooldown = 1.15;
+          autoEngine.globalCooldown = 0.70;
+          if (logTelemetryEvent) {
+            logTelemetryEvent(
+              '[AUTO-EVAPORATION] ' + victim + ' Collapsed -> N = ' + lattice.nodes.length + ' (N*\u2248' + nCap.toFixed(1) + ')',
+              '#fb7185',
+              'Boundary ergosphere fell below Schwarzschild maintenance floor for 1.05 tau.'
+            );
+          }
+          return true;
+        }
+      }
+
+      // 2. Conserved Boundary Cytokinesis Fission (dN = +1)
+      if (n < MAX_NODES && allowBud) {
+        const frontReady = nodes[0].auto.fissionTau >= 0.90;
+        const backReady  = nodes[n - 1].auto.fissionTau >= 0.90;
+        if (frontReady || backReady) {
+          const fBias   = (3.5 - Math.abs((nodes[0].pitchStep || 0) - 1 - 3.5)) * 0.04;
+          const bBias   = (3.5 - Math.abs((nodes[n - 1].pitchStep || 7) + 1 - 3.5)) * 0.04;
+          const isFront = frontReady && (!backReady || (nodes[0].irrMass + fBias >= nodes[n - 1].irrMass + bBias));
+          const side    = isFront ? 'front' : 'back';
+          const pNode   = isFront ? nodes[0] : nodes[n - 1];
+          const pName   = pNode.shortLabel;
+          const pAvgE   = pNode.auto.avgEnergy;
+          const sharedE = pNode.energy * 0.40;
+
+          pNode.irrMass = Math.max(0.16, pNode.irrMass - 0.28);
+          pNode.energy  = Math.max(0.22, pNode.energy - sharedE);
+          pNode.auto.fissionTau = 0.0;
+          pushDeque(side);
+
+          const childNode = isFront ? lattice.nodes[0] : lattice.nodes[lattice.nodes.length - 1];
+          ensureNodeMeta(childNode);
+          childNode.irrMass = 0.20;
+          childNode.energy  = clamp(sharedE, 0.24, 0.58);
+          childNode.auto.avgEnergy = clamp(pAvgE * 0.85, 0.28, 0.65);
+          autoEngine.cobordCooldown = 1.85;
+          autoEngine.globalCooldown = 0.85;
+
+          if (logTelemetryEvent) {
+            logTelemetryEvent(
+              '[AUTO-FISSION] ' + pName + ' -> ' + childNode.shortLabel + ' (N = ' + lattice.nodes.length + ', N*\u2248' + nCap.toFixed(1) + ')',
+              isFront ? '#34d399' : '#38bdf8',
+              'Boundary cytokinesis (-0.28 M_irr & 40% E_rot shared with daughter toward bath N*).'
+            );
+          }
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function preStepAutonomy(dt) {
+      const nodes = lattice.nodes, nNodes = nodes.length;
+      const suspOn = lattice.pktSuspendTimer > 0.0;
+      for (let i = 0; i < nNodes; i++) ensureNodeMeta(nodes[i]);
+
+      autoEngine.impendingOps.length = 0;
+      for (let k = 0; k < lattice.solitons.length; k++) {
+        const sol = lattice.solitons[k];
+        if (sol.isOpSoliton) {
+          autoEngine.impendingOps.push({
+            sol:           sol,
+            prevReflected: sol.reflected,
+            willHit:       !suspOn && (sol.pos + sol.speed * dt) >= 1.0,
+            dstUid:        (sol.to >= 0 && sol.to < nNodes) ? nodes[sol.to].uid : null
+          });
+        }
+      }
+    }
+
+    function postStepAutonomy(dt) {
+      const nodes       = lattice.nodes, nNodes = nodes.length;
+      const edges       = lattice.edges, gauge = lattice.gaugeAlpha;
+      const coup        = clamp(state.coupling, 0.08, 1.0);
+      const accRate     = state.accretion;
+      const ocMult      = lattice.overclockTimer > 0.0 ? 1.85 : 1.0;
+      const fwOn        = lattice.firewallTimer > 0.0;
+      const merOn       = lattice.meridionalTimer > 0.0;
+      const dTau        = dt / Math.max(0.8, lattice.tripSec || 4.4);
+      const fluxDecay   = Math.exp(-dt / 0.65);
+      const avgAlpha    = 1.0 - Math.exp(-dTau / 1.35);
+      const stiffScale  = 0.24 + 0.76 * Math.pow(coup, 1.35);
+      const hetStiff    = 0.55 + 0.45 * coup;
+      const nCap        = carryingCapacity();
+      const bathShare   = clamp(nCap / Math.max(1, nNodes), 0.16, 1.40);
+      const surplusFrac = Math.max(0.0, bathShare - 1.0);
+      const crowdFrac   = Math.max(0.0, 1.0 - bathShare);
+      const autoLive    = !!state.autonomyOn;
+      const topoSpec    = currentTopoSpec();
+
+      autoEngine.nCap = nCap;
+      for (let i = 0; i < nNodes; i++) ensureNodeMeta(nodes[i]);
+
+      // Smoothly glide buoyancy-swapped coordinates into their new pinned sites
+      if (!layoutMorph && topoSpec && topoSpec.nNodes === nNodes) {
+        const glideAlpha = Math.min(1.0, dt * 5.5);
+        for (let i = 0; i < nNodes; i++) {
+          const nd = nodes[i];
+          nd.x   += (topoSpec.physXY[i][0] - nd.x) * glideAlpha;
+          nd.y   += (topoSpec.physXY[i][1] - nd.y) * glideAlpha;
+          nd.pan += (topoSpec.pans[i] - nd.pan) * glideAlpha;
+        }
+      }
+
+      // A. Resolve Operator-Soliton Reflections, Andreev Conjugations & Arrivals
+      for (let k = 0; k < autoEngine.impendingOps.length; k++) {
+        const rec = autoEngine.impendingOps[k], sol = rec.sol;
+        const stillAlive = lattice.solitons.indexOf(sol) >= 0;
+
+        if (stillAlive) {
+          if (!rec.prevReflected && sol.reflected) {
+            const reflIdx = findNodeIdxByUid(rec.dstUid);
+            const reflNd  = reflIdx >= 0 ? nodes[reflIdx] : null;
+            const isConj  = reflNd && reflNd.mods.conjMir > 0.0;
+            sol.wasReflected = true;
+            if (isConj) {
+              const dualOp = CONJUGATE_OP_MAP[sol.opIdx] !== undefined ? CONJUGATE_OP_MAP[sol.opIdx] : sol.opIdx;
+              const sp     = SEM_SPECS_128[dualOp];
+              sol.opIdx  = dualOp;
+              sol.opAcro = sp ? sp.acro : sol.opAcro;
+              sol.opCol  = '#d946ef';
+              if (logTelemetryEvent) {
+                logTelemetryEvent('[CONJ-MIRROR] ' + reflNd.shortLabel + ' Inverted Soliton -> [' + sol.opAcro + ']', '#d946ef', 'Andreev reflection phase-conjugated incoming operator into its dual!');
+              }
+            } else if (reflNd && logTelemetryEvent) {
+              logTelemetryEvent('[SHIELD-BOUNCE] ' + reflNd.shortLabel + ' Reflected [' + sol.opAcro + ']', '#fbbf24', 'Operator soliton bounced elastically back toward its emitter!');
+            }
+          }
+        } else if (rec.willHit) {
+          const dstIdx = findNodeIdxByUid(rec.dstUid);
+          if (dstIdx >= 0 && nodes[dstIdx].mods.amp <= 0.0) {
+            execScopedSemaphore(
+              dstIdx,
+              sol.opIdx,
+              '[OP-IMPACT on ' + nodes[dstIdx].shortLabel + ']',
+              sol.wasReflected ? 'Reflected operator soliton struck back at emitter!' : ('Causal operator soliton arrived (' + (sol.stressTag || 'field work') + ').')
+            );
+          }
+        }
+      }
+      autoEngine.impendingOps.length = 0;
+
+      // B. Stiffness-Covariant Homodyne Sensing & Closed Finite-Bath Energetics
+      if (nNodes > 0 && edges && edges.length === nNodes) {
+        for (let i = 0; i < nNodes; i++) {
+          const nd = nodes[i], md = nd.mods, au = nd.auto;
+          let dLoc = 0.0, reZ = 0.0, imZ = 0.0, hetShear = 0.0;
+
+          for (let j = 0; j < nNodes; j++) {
+            if (j === i) continue;
+            const wIn = edges[j][i];
+            if (wIn > 0.01) {
+              const oth = nodes[j];
+              if (!(fwOn && crossesEquatorialSeam(j, i)) && !(merOn && crossesMeridionalSeam(j, i)) && oth.mods.sinkDiode <= 0.0) {
+                const wEff = wIn * oth.weight;
+                const gVal = (gauge && j < gauge.length && i < gauge[j].length) ? gauge[j][i] : 0.0;
+                const dPhi = oth.phase - nd.phase - gVal;
+                dLoc += wEff;
+                reZ  += wEff * Math.cos(dPhi);
+                imZ  += wEff * Math.sin(dPhi);
+                if (oth.chi !== nd.chi) hetShear += wEff;
+              }
+            }
+          }
+
+          const rLoc = dLoc > 0.04 ? clamp(Math.hypot(reZ, imZ) / dLoc, 0.0, 1.0) : 0.0;
+          au.dLoc       = dLoc;
+          au.rLoc       = rLoc;
+          au.reZ        = reZ;
+          au.imZ        = imZ;
+          au.psiLoc     = Math.atan2(imZ, reZ);
+          au.fluxInRate = au.fluxInRate * fluxDecay + nd.inEnergyBuf * dt * 2.2;
+
+          let sigShear = 0.0;
+          if (dLoc > 0.06) {
+            const dSafe     = Math.max(0.15, dLoc);
+            const driftTerm = ((1.0 - rLoc) * 0.62 + (Math.abs(imZ) / dSafe) * 0.48) * stiffScale;
+            const chirTerm  = (hetShear / dSafe) * 0.78 * hetStiff;
+            sigShear = clamp((driftTerm + chirTerm) * (0.45 + 0.55 * Math.min(1.2, dLoc)), 0.0, 1.25);
+          }
+
+          if (autoLive && md.amp <= 0.0 && md.sleep <= 0.0) {
+            const capE     = md.gate > 0.0 ? 1.42 : 1.12;
+            const sSin     = nd.slipProg > 0.0 ? Math.sin(Math.PI * nd.slipProg) : 0.0;
+            const slipBell = sSin * sSin;
+            const rawIn    = nd.weight * (0.045 + accRate * 0.16) * (0.45 + nd.effSpin * 0.85) * ocMult * (1.0 - slipBell);
+            let crowdTax   = crowdFrac * rawIn * dt;
+            let surplusE   = surplusFrac * 0.026 * nd.weight * ocMult * (1.0 - slipBell) * dt;
+            const basalE   = (0.008 + 0.012 * nd.effSpin + 0.020 * crowdFrac + 0.012 * sigShear) * dt;
+            const anabolM  = (nd.weight > 0.75 && au.avgEnergy > 0.36) ? (surplusFrac * 0.042 * dTau) : 0.0;
+            const basalM   = (0.004 + 0.016 * (1.0 - nd.weight) + 0.010 * crowdFrac + 0.006 * sigShear) * dTau;
+
+            if (lattice.adiabaticTimer > 0.0 || md.iceStorm > 0.0) {
+              crowdTax *= 0.62;
+              surplusE *= 0.62;
+            }
+
+            nd.energy  = clamp(nd.energy + surplusE - crowdTax - basalE, 0.0, capE);
+            nd.irrMass = clamp(nd.irrMass + anabolM - basalM, 0.0, 1.0);
+
+            if (nd.energy < 0.15 && nd.irrMass < 0.08) {
+              const deficit = 1.0 - nd.energy / 0.15;
+              const wilt    = (0.045 + 0.25 * deficit * (1.0 + 0.65 * sigShear + 0.65 * crowdFrac)) * dTau;
+              nd.weight = Math.max(0.04, nd.weight - wilt);
+            }
+          }
+
+          au.avgEnergy = au.avgEnergy * (1.0 - avgAlpha) + nd.energy * avgAlpha;
+          const wDef = 1.0 - nd.weight;
+          const sigCol = clamp(wDef * wDef * 1.45 + Math.max(0.0, 0.24 - au.avgEnergy) * 1.75 + Math.max(0.0, 0.20 - dLoc) * 1.25, 0.0, 1.25);
+          const sigRad = clamp(Math.max(0.0, nd.energy - 0.96) * 1.65 + nd.inEnergyBuf * 1.45 + au.fluxInRate * 0.95, 0.0, 1.25);
+
+          if (rLoc > 0.88 && sigCol < 0.25 && au.avgEnergy > 0.30 && dLoc > 0.20) {
+            au.degeneracy = Math.min(3.4, au.degeneracy + dTau * (0.32 + 0.28 * au.provocateur));
+          } else {
+            au.degeneracy = Math.max(0.0, au.degeneracy - dTau * 0.65);
+          }
+
+          au.sigCol   = sigCol;
+          au.sigRad   = sigRad;
+          au.sigShear = sigShear;
+          au.sigDeg   = clamp(au.degeneracy / 2.6, 0.0, 1.20);
+          au.cooldown = Math.max(0.0, au.cooldown - dTau);
+        }
+      }
+
+      autoEngine.globalCooldown   = Math.max(0.0, autoEngine.globalCooldown - dTau);
+      autoEngine.cobordCooldown   = Math.max(0.0, autoEngine.cobordCooldown - dTau);
+      autoEngine.buoyancyCooldown = Math.max(0.0, autoEngine.buoyancyCooldown - dTau);
+      autoEngine.rescueCooldown   = Math.max(0.0, autoEngine.rescueCooldown - dTau);
+
+      // C. Advance Active 3-Node Quorum Convergence Arc (Including NAT-MET = -1)
+      const qc = autoEngine.quorumCharge;
+      if (qc) {
+        qc.age += dt;
+        if (qc.age >= qc.dur) {
+          const validIdxs = qc.uids.map(u => findNodeIdxByUid(u)).filter(idx => idx >= 0);
+          autoEngine.quorumCharge = null;
+          if (autoLive && validIdxs.length >= 2) {
+            validIdxs.forEach(idx => {
+              nodes[idx].irrMass = Math.max(0.0, nodes[idx].irrMass - 0.09);
+              nodes[idx].auto.cooldown = 2.4;
+            });
+            if (qc.opIdx === -1) {
+              const fNode = nodes[validIdxs[0]];
+              const e2    = 440.0 * Math.pow(2.0, (state.fundMidi + 12 - 69.0) / 12.0) * fNode.formRatio;
+              lattice.graphTopo   = 'native';
+              lattice.dirReversed = false;
+              startLayoutMorph(state.activeTopology, 0.38);
+              if (playSealAudio) playSealAudio(e2, 31, 4, 1.25, fNode.pan, 0.22);
+              spawnVfx('graphMorph', { col: '#38bdf8', maxAge: 0.85 });
+              updateFocusBadge();
+              if (logTelemetryEvent) {
+                logTelemetryEvent(
+                  '[QUORUM \u00B7 ' + validIdxs.length + 'x-0.09 M] -> [NAT-MET] Native Pinned Metric',
+                  '#38bdf8',
+                  qc.reason + ' (preserved M_irr, spins & phases).'
+                );
+              }
+            } else {
+              execScopedSemaphore(validIdxs[0], qc.opIdx, '[QUORUM \u00B7 ' + validIdxs.length + 'x-0.09 M]', qc.reason);
+            }
+          }
+        }
+      }
+
+      // D. Trigger Autonomous Cobordisms, Quorums, or Single-Horizon Actions
+      if (autoLive) {
+        const didMutate = evaluateCobordisms(dTau, nCap);
+        if (!didMutate && !autoEngine.quorumCharge && autoEngine.globalCooldown <= 0.0) {
+          if (!evaluateQuorum(nCap)) evaluateTier1And2(nCap);
+        }
+        pushAudioSyncNow();
+      }
+    }
+
+    function stepPhysicsWithAutonomy(dt) {
+      preStepAutonomy(dt);
+      stepPhysics(dt);
+      postStepAutonomy(dt);
+    }
+
+    // Wire Layer 8 Autonomy Overlay into `renderTopologicalRadar` (Chunk 5a)
+    drawAutonomyRadarOverlay = function (ctx, cw, ch, pts, cellR, densitySc, dClamp, nowSec, edgeCtrl, quadPt) {
+      const nodes = lattice.nodes, nNodes = nodes.length;
+      const edgesMat = lattice.edges, nEdg = edgesMat ? Math.min(edgesMat.length, nNodes) : 0;
+
+      // 1. Rotating Diamond Vector-Boson Sigil & [ACRO] Pill on Operator Solitons
+      for (let k = 0; k < lattice.solitons.length; k++) {
+        const sol = lattice.solitons[k];
+        if (!sol.isOpSoliton || sol.from < 0 || sol.to < 0 || sol.from >= nNodes || sol.to >= nNodes) continue;
+        const wAB  = (sol.from < nEdg && sol.to < edgesMat[sol.from].length) ? edgesMat[sol.from][sol.to] : 0.0;
+        const wBA  = (sol.to < nEdg && sol.from < edgesMat[sol.to].length) ? edgesMat[sol.to][sol.from] : 0.0;
+        const bias = Math.abs(wAB - wBA) > 0.12 ? 0.11 : 0.0;
+        const hp   = quadPt(pts[sol.from], edgeCtrl(sol.from, sol.to, bias), pts[sol.to], clamp(sol.pos, 0.0, 1.0));
+        const colS = sol.opCol || sol.color;
+        const dr   = 10.0 * dClamp;
+
+        ctx.save();
+        ctx.translate(hp.x, hp.y);
+        ctx.rotate(nowSec * 4.2 * sol.chi);
+        ctx.strokeStyle = hexToRgba(colS, 0.96);
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.moveTo(0, -dr); ctx.lineTo(dr, 0); ctx.lineTo(0, dr); ctx.lineTo(-dr, 0); ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.save();
+        const pw = 52, ph = 13, px = hp.x - pw * 0.5, py = hp.y - dr - 15;
+        ctx.fillStyle = 'rgba(10, 15, 25, 0.88)';
+        fillRoundedRect(ctx, px, py, pw, ph, 3);
+        ctx.strokeStyle = hexToRgba(colS, 0.85);
+        ctx.lineWidth = 1.0;
+        strokeRoundedRect(ctx, px, py, pw, ph, 3);
+        ctx.font = '700 8.2px "JetBrains Mono", monospace';
+        ctx.fillStyle = hexToRgba(colS, 1.0);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(sol.opAcro || 'OP', hp.x, py + ph * 0.5);
+        ctx.restore();
+      }
+
+      // 2. 3-Node Quorum Convergence Beams & Impending Operator Badge
+      const qc = autoEngine.quorumCharge;
+      if (qc) {
+        const qIdxs = qc.uids.map(u => findNodeIdxByUid(u)).filter(idx => idx >= 0);
+        if (qIdxs.length >= 2) {
+          const u  = clamp(qc.age / Math.max(0.1, qc.dur), 0.0, 1.0);
+          const qx = qIdxs.reduce((s, k) => s + pts[k].x, 0.0) / qIdxs.length;
+          const qy = qIdxs.reduce((s, k) => s + pts[k].y, 0.0) / qIdxs.length;
+          const rr = Math.max(8.0, (1.0 - u) * cellR * 1.45);
+
+          ctx.save();
+          ctx.strokeStyle = hexToRgba(qc.col, 0.35 + u * 0.55);
+          ctx.fillStyle   = hexToRgba(qc.col, 0.95);
+          ctx.lineWidth   = 1.5 + u * 1.3;
+          qIdxs.forEach(k => {
+            const np = pts[k];
+            ctx.beginPath(); ctx.moveTo(np.x, np.y); ctx.lineTo(qx, qy); ctx.stroke();
+            ctx.beginPath(); ctx.arc(np.x + (qx - np.x) * u, np.y + (qy - np.y) * u, 3.4, 0, TWO_PI); ctx.fill();
+          });
+          ctx.beginPath(); ctx.arc(qx, qy, rr, 0, TWO_PI); ctx.stroke();
+
+          ctx.fillStyle = 'rgba(10, 15, 25, 0.92)';
+          fillRoundedRect(ctx, qx - 44, qy - 8, 88, 16, 4);
+          ctx.strokeStyle = hexToRgba(qc.col, 0.85);
+          ctx.lineWidth = 1.0;
+          strokeRoundedRect(ctx, qx - 44, qy - 8, 88, 16, 4);
+          ctx.font = '700 8.3px "JetBrains Mono", monospace';
+          ctx.fillStyle = hexToRgba(qc.col, 1.0);
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('QUORUM \u00B7 ' + qc.acro, qx, qy);
+          ctx.restore();
+        }
+      }
+
+      // 3. Bath Carrying-Capacity Pill + Budding & Schwarzschild Pinch Cues
+      if (state.autonomyOn) {
+        const nCap    = autoEngine.nCap || 8.25;
+        const meanM   = Math.round((nodes.reduce((s, nd) => s + nd.irrMass, 0.0) / nNodes) * 100);
+        const pillCol = nNodes > nCap + 0.5 ? '#fb7185' : (nNodes < nCap - 0.6 ? '#34d399' : '#fbbf24');
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(10, 15, 25, 0.88)';
+        fillRoundedRect(ctx, 8, ch - 23, 214, 16, 4);
+        ctx.strokeStyle = hexToRgba(pillCol, 0.68);
+        ctx.lineWidth = 1.0;
+        strokeRoundedRect(ctx, 8, ch - 23, 214, 16, 4);
+        ctx.font = '700 8.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = hexToRgba(pillCol, 0.96);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('AUTO \u00B7 Bath N*\u2248' + nCap.toFixed(1) + ' \u00B7 <M_irr> ' + meanM + '%', 115, ch - 15);
+        ctx.restore();
+
+        for (let i = 0; i < nNodes; i++) {
+          const au = nodes[i].auto;
+          if (!au) continue;
+          const pt = pts[i];
+          if (au.fissionTau > 0.12) {
+            const fu = clamp(au.fissionTau / 0.90, 0.0, 1.0);
+            const fr = cellR * (0.72 + 0.18 * Math.abs(Math.sin(nowSec * 6.0)));
+            ctx.strokeStyle = 'rgba(52, 235, 173, ' + (fu * 0.82).toFixed(3) + ')';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath(); ctx.ellipse(pt.x, pt.y, fr, fr * 0.78, 0, 0, TWO_PI); ctx.stroke();
+          }
+          if (au.collapseTau > 0.20) {
+            const cu = clamp((au.collapseTau - 0.20) / 0.85, 0.0, 1.0);
+            const cr = Math.max(6.0, cellR * (0.60 - cu * 0.30));
+            ctx.save();
+            ctx.setLineDash([3, 3]);
+            ctx.strokeStyle = 'rgba(250, 71, 115, ' + (0.35 + cu * 0.60).toFixed(3) + ')';
+            ctx.lineWidth = 1.85;
+            ctx.beginPath(); ctx.arc(pt.x, pt.y, cr, 0, TWO_PI); ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    };
+
+    function syncAutonomyBtnUI() {
+      const btn = document.getElementById('btnAutonomyToggle');
+      if (!btn) return;
+      if (state.autonomyOn) {
+        btn.textContent = 'Auto: LIVE';
+        btn.style.backgroundColor = '#fbbf24';
+        btn.style.color = '#090c12';
+        btn.style.borderColor = '#fde047';
+        btn.style.boxShadow = '0 0 10px rgba(251, 191, 36, 0.45)';
+      } else {
+        btn.textContent = 'Auto: OFF';
+        btn.style.backgroundColor = '#1a2232';
+        btn.style.color = '#cbd5e1';
+        btn.style.borderColor = '#2d3a52';
+        btn.style.boxShadow = 'none';
+      }
+    }
+
+    function setAutonomy(flag) {
+      state.autonomyOn = !!flag;
+      if (!state.autonomyOn) autoEngine.quorumCharge = null;
+      syncAutonomyBtnUI();
+      const nCap = carryingCapacity().toFixed(1);
+      if (logTelemetryEvent) {
+        logTelemetryEvent(
+          state.autonomyOn ? ('AUTOPOIETIC ECOLOGY -> LIVE (Bath N* \u2248 ' + nCap + ')') : 'AUTOPOIETIC ECOLOGY -> STANDBY',
+          state.autonomyOn ? '#fde047' : '#94a3b8',
+          state.autonomyOn
+            ? 'Ergodic quorums, stiffness-covariant shear, operator solitons & finite-bath carrying capacity N* active.'
+            : 'Autonomous casting & metabolic upkeep paused; manual studio play active.'
+        );
+      }
+    }
+
+    function toggleAutonomy() {
+      setAutonomy(!state.autonomyOn);
+    }
 
     // =====================================================================
-    // SECTION 9: CONTROLS, KEYBOARD SHORTCUTS & DUAL-CLOCK 60 FPS LOOP
+    // SECTION 10: CONTROLS, KEYBOARD SHORTCUTS & DUAL-CLOCK 60 FPS LOOP
     // =====================================================================
     const elMetricN   = document.getElementById('metricN');
     const elMetricFps = document.getElementById('metricFps');
@@ -5637,11 +6537,11 @@ void main() {
     let fpsFrames   = 0;
     let uiTick      = 0;
 
-    // Unfocused-Tab Audio-Clock Physics Heartbeat (Prevents Flat Sound in Background Tabs!)
+    // Unfocused-Tab Audio-Clock Heartbeat (Runs Full Physics + Autonomy in Background Tabs!)
     onBackgroundAudioTick = function (audioDt) {
       const nowMs = performance.now();
       if (nowMs - lastRafMs > 28.0) {
-        stepPhysics(clamp(audioDt, 0.004, 0.035));
+        stepPhysicsWithAutonomy(clamp(audioDt, 0.004, 0.035));
       }
     };
 
@@ -5651,7 +6551,7 @@ void main() {
       const dt = clamp(rawDt, 0.004, 0.04);
       const nowSec = nowMs * 0.001;
 
-      stepPhysics(dt);
+      stepPhysicsWithAutonomy(dt);
       stepAndRenderWebGL2(dt);
       renderTopologicalRadar(nowSec);
 
@@ -5745,13 +6645,26 @@ void main() {
       buildPadMatrixUI();
       buildVectorFaderDeck();
       initWebGL2();
+      lattice.nodes.forEach(nd => ensureNodeMeta(nd));
+
+      // Inject `Auto: OFF / LIVE` Button directly into Top Bar next to `topoSelect`
+      const topoSel = document.getElementById('topoSelect');
+      if (topoSel && topoSel.parentNode) {
+        const btnAuto = document.createElement('button');
+        btnAuto.id = 'btnAutonomyToggle';
+        btnAuto.type = 'button';
+        btnAuto.title = 'Toggle Closed-Ecology & Ergodic Autopoietic Agency [Key A] (INFLOW sets Carrying Capacity N*)';
+        btnAuto.addEventListener('click', toggleAutonomy);
+        topoSel.parentNode.insertBefore(btnAuto, topoSel.nextSibling);
+        syncAutonomyBtnUI();
+      }
 
       const gpuPane    = document.getElementById('gpuPane');
       const btnExitMax = document.getElementById('btnExitMax');
 
       document.getElementById('btnAudioToggle').addEventListener('click', toggleAudioDSP);
       document.getElementById('btnBindMidi').addEventListener('click', bindWebMIDI);
-      document.getElementById('topoSelect').addEventListener('change', (e) => setTopology(parseInt(e.target.value, 10) || 0));
+      topoSel.addEventListener('change', (e) => setTopology(parseInt(e.target.value, 10) || 0));
       document.getElementById('d1ModeSelect').addEventListener('change', (e) => setDeckMode(0, parseInt(e.target.value, 10) || 0, false));
       document.getElementById('d2ModeSelect').addEventListener('change', (e) => setDeckMode(1, parseInt(e.target.value, 10) || 0, false));
 
@@ -5800,6 +6713,7 @@ void main() {
         if (ev.target && (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT')) return;
         if (ev.key === 'Shift') { shiftMask |= 4; updateShiftBank(); }
         if (ev.key === 'Escape') exitFullscreenGPU();
+        else if (ev.key === 'a' || ev.key === 'A') toggleAutonomy();
         else if (ev.code === 'BracketLeft' || ev.key === '[') setFocusNode(lattice.focusNode - 1);
         else if (ev.code === 'BracketRight' || ev.key === ']') setFocusNode(lattice.focusNode + 1);
         else if (ev.key === ',' || ev.key === '<') popDeque('front');
