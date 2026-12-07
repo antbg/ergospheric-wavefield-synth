@@ -1128,8 +1128,10 @@
             ratio: 1.0, ratioTgt: 1.0,
             modGlow: 0.0, modGlowTgt: 0.0,
             harmRatio: 1.4983,
+            fmTilt: 1.0, pinkTilt: 1.0, subBlend: 0.0, formGain: 1.25,
             modPhase: (i * 0.61) % 6.283185, modPrev: 0.0,
             carPhaseL: (i * 0.43) % 6.283185, carPhaseR: (i * 0.43 + 0.2) % 6.283185,
+            subCarPhaseL: (i * 0.215) % 6.283185, subCarPhaseR: (i * 0.215 + 0.1) % 6.283185,
             dustEnvA: 0.0, dustEnvB: 0.0,
             pingRes: this.makeResonz(),
             formResL: this.makeResonz(),
@@ -1351,8 +1353,8 @@
 
         tuneSlotBand(sl, row) {
           sl.row = row;
-          const hCut = row === 0 ? 135.0 : 58.0;
-          const lCut = row === 0 ? 4800.0 : 2200.0;
+          const hCut = row === 0 ? 120.0 : 58.0;
+          const lCut = row === 0 ? Math.max(1800.0, Math.min(2650.0, 1950.0 + sl.energy * 650.0)) : 2200.0;
           this.setBiquadHPF(sl.hpfL, hCut, 0.7071);
           this.setBiquadHPF(sl.hpfR, hCut, 0.7071);
           this.setBiquadLPF(sl.lpfL, lCut, 0.7071);
@@ -1562,13 +1564,32 @@
               for (let k = 0; k < 24; k++) {
                 const nd = this.oscSlots[k];
                 if (!nd.active) continue;
-                const f0      = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
-                const pingF   = Math.max(90.0, Math.min(6400.0, f0 * (2.0 + nd.pulse * 0.12)));
-                const pingQ   = Math.max(0.020, Math.min(0.08, 0.055 - nd.modGlow * 0.015));
-                const throatF = Math.max(105.0, Math.min(5600.0, f0 * (1.6 + nd.energy * 2.2 + nd.pulse * 0.45)));
+                const f0        = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
+                const fmTilt    = Math.pow(175.0 / Math.max(175.0, f0), 0.58);
+                const pinkTilt  = Math.pow(185.0 / Math.max(185.0, f0), 0.46);
+                const subBlend  = Math.max(0.0, Math.min(0.62, (f0 - 220.0) / 340.0));
+                nd.fmTilt       = fmTilt;
+                nd.pinkTilt     = pinkTilt;
+                nd.subBlend     = subBlend;
+                nd.formGain     = nd.row === 0 ? (1.05 * Math.sqrt(fmTilt)) : 1.25;
+
+                const pingF     = Math.max(90.0, Math.min(2200.0, f0 * (2.0 + nd.pulse * 0.12)));
+                const pingQ     = Math.max(0.024, Math.min(0.085, 0.055 - nd.modGlow * 0.015));
+                const rawThroat = f0 * (1.6 + nd.energy * 2.2 + nd.pulse * 0.45);
+                const throatF   = nd.row === 0
+                  ? Math.max(180.0, Math.min(1750.0, 220.0 + Math.max(0.0, rawThroat - 220.0) * 0.48))
+                  : Math.max(105.0, Math.min(2200.0, rawThroat));
+                const throatRq  = nd.row === 0 ? 0.44 : 0.36;
+
                 this.setResonz(nd.pingRes, pingF, pingQ);
-                this.setResonz(nd.formResL, throatF, 0.36);
-                this.setResonz(nd.formResR, throatF, 0.36);
+                this.setResonz(nd.formResL, throatF, throatRq);
+                this.setResonz(nd.formResR, throatF, throatRq);
+
+                if (nd.row === 0) {
+                  const lCut = Math.max(1800.0, Math.min(2650.0, 1950.0 + nd.energy * 650.0));
+                  this.setBiquadLPF(nd.lpfL, lCut, 0.7071);
+                  this.setBiquadLPF(nd.lpfR, lCut, 0.7071);
+                }
               }
 
               for (let vIdx = 0; vIdx < 40; vIdx++) {
@@ -1633,34 +1654,49 @@
               const harmTgt = nd.spin >= 0.0 ? 1.4983 : 1.4142;
               nd.harmRatio += (harmTgt - nd.harmRatio) * lagMed;
 
-              const spinMag = Math.max(0.04, Math.min(1.2, Math.abs(nd.spin)));
-              const f0      = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
-              const modIdx  = (0.28 + nd.energy * 1.35 + nd.modGlow * 0.85) * (0.55 + spinMag * 0.65);
-              const modFreq = Math.max(42.0, Math.min(7500.0, f0 * nd.harmRatio));
-              const modFb   = Math.max(0.10, Math.min(0.68, 0.22 + nd.energy * 0.36));
+              const spinMag  = Math.max(0.04, Math.min(1.2, Math.abs(nd.spin)));
+              const f0       = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
+              const fmTilt   = nd.fmTilt;
+              const subBlend = nd.subBlend;
+              const modIdx   = (0.28 + nd.energy * 1.35 + nd.modGlow * 0.85) * (0.55 + spinMag * 0.65) * fmTilt;
+              const modFreq  = Math.max(42.0, Math.min(5200.0, f0 * nd.harmRatio));
+              const modFb    = Math.max(0.08, Math.min(0.68, (0.22 + nd.energy * 0.36) * (0.45 + 0.55 * fmTilt)));
 
               nd.modPhase += twoPi * modFreq * invSr;
               if (nd.modPhase >= twoPi) nd.modPhase -= twoPi;
               const modOut = Math.sin(nd.modPhase + modFb * nd.modPrev);
               nd.modPrev = 0.5 * (modOut + nd.modPrev);
 
-              const pm = modOut * modIdx;
-              nd.carPhaseL += twoPi * (f0 + nd.spin * 0.35) * invSr;
+              const pm    = modOut * modIdx;
+              const pmSub = pm * 0.68;
+              nd.carPhaseL += twoPi * Math.max(12.0, f0 + nd.spin * 0.35) * invSr;
               if (nd.carPhaseL >= twoPi) nd.carPhaseL -= twoPi;
-              nd.carPhaseR += twoPi * (f0 - nd.spin * 0.35) * invSr;
+              nd.carPhaseR += twoPi * Math.max(12.0, f0 - nd.spin * 0.35) * invSr;
               if (nd.carPhaseR >= twoPi) nd.carPhaseR -= twoPi;
 
-              const carL = Math.sin(nd.carPhaseL + pm);
-              const carR = Math.sin(nd.carPhaseR + pm);
+              nd.subCarPhaseL += twoPi * Math.max(12.0, f0 * 0.5 + nd.spin * 0.22) * invSr;
+              if (nd.subCarPhaseL >= twoPi) nd.subCarPhaseL -= twoPi;
+              nd.subCarPhaseR += twoPi * Math.max(12.0, f0 * 0.5 - nd.spin * 0.22) * invSr;
+              if (nd.subCarPhaseR >= twoPi) nd.subCarPhaseR -= twoPi;
+
+              const carMainL = Math.sin(nd.carPhaseL + pm);
+              const carMainR = Math.sin(nd.carPhaseR + pm);
+              const carSubL  = Math.sin(nd.subCarPhaseL + pmSub);
+              const carSubR  = Math.sin(nd.subCarPhaseR + pmSub);
+              const mainMix  = 1.0 - subBlend * 0.44;
+              const subMix   = subBlend * 0.78;
+              const carL     = carMainL * mainMix + carSubL * subMix;
+              const carR     = carMainR * mainMix + carSubR * subMix;
 
               if ((this.whiteNoise() * 0.5 + 0.5) < (0.6 + spinMag * 4.5) * invSr) {
                 nd.dustEnvA += 1.0; nd.dustEnvB += 1.0;
               }
               nd.dustEnvA *= dustA; nd.dustEnvB *= dustB;
               const dustBurst = Math.max(0.0, nd.dustEnvB - nd.dustEnvA) * pNoise * 0.24;
-              const ping  = this.stepResonz(nd.pingRes, dustBurst + (carL + carR) * 0.06) * 2.2;
-              const formL = this.stepResonz(nd.formResL, Math.tanh(carL * 1.10)) * 1.25;
-              const formR = this.stepResonz(nd.formResR, Math.tanh(carR * 1.10)) * 1.25;
+              const pingBleed = 0.06 * fmTilt * fmTilt;
+              const ping  = this.stepResonz(nd.pingRes, dustBurst + (carMainL + carMainR) * pingBleed) * (2.2 * fmTilt);
+              const formL = this.stepResonz(nd.formResL, Math.tanh(carL * 1.10)) * nd.formGain;
+              const formR = this.stepResonz(nd.formResR, Math.tanh(carR * 1.10)) * nd.formGain;
 
               const envScale = 0.42 + nd.energy * 0.30;
               const carGain  = 0.46 + nd.pulse * 0.14;
@@ -1671,7 +1707,7 @@
               sigR = this.stepDC(nd.dcR, this.stepBiquad(nd.lpfR, this.stepBiquad(nd.hpfR, Math.tanh(sigR * 0.78))));
 
               const angPan = (nd.pan + 1.0) * (Math.PI * 0.25);
-              const wGain  = nd.weight * 0.17 * this.polyScale * nd.lifeEnv;
+              const wGain  = nd.weight * 0.17 * this.polyScale * nd.pinkTilt * nd.lifeEnv;
               const pL = sigL * Math.cos(angPan) * wGain;
               const pR = sigR * Math.sin(angPan) * wGain;
 
