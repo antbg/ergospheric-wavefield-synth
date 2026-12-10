@@ -122,6 +122,12 @@
     .regime-btn { font-size: 10.5px; padding: 3px 8px; background: #182030; color: #cbd5e1; border-color: #2d3a52; }
     .regime-btn.active { background: #0d9488; color: #ffffff; border-color: #5eead4; }
     .canvas-wrap { position: relative; flex: 1 1 auto; width: 100%; height: 100%; min-height: 180px; }
+    .radar-body { display: flex; flex: 1 1 auto; width: 100%; height: 100%; min-height: 180px; overflow: hidden; }
+    .zoom-strip {
+      width: 50px; flex-shrink: 0; background: #0c1018;
+      border-left: 1px solid rgba(30, 41, 59, 0.95);
+      cursor: ns-resize; touch-action: none; position: relative;
+    }
 
     .log-strip {
       display: flex; align-items: center; gap: 10px;
@@ -246,9 +252,12 @@
     <section id="radarPane" class="radar-pane">
       <div class="pane-bar" style="font-size:10px">
         <span style="font-weight:700;color:#cbd5e1;letter-spacing:0.05em">VARIABLE-N TOPOLOGICAL RADAR</span>
-        <span style="color:#94a3b8">Click: Focus &bull; Drag Y: Spin &bull; Dbl-Click: Slip</span>
+        <span style="color:#94a3b8">Click: Focus &bull; Drag Y: Spin &bull; Wheel: Zoom &bull; Dbl-Click: Slip</span>
       </div>
-      <div class="canvas-wrap"><canvas id="radarCanvas" style="cursor:ns-resize;touch-action:none"></canvas></div>
+      <div class="radar-body">
+        <div class="canvas-wrap"><canvas id="radarCanvas" style="cursor:ns-resize;touch-action:none"></canvas></div>
+        <div id="radarZoomStrip" class="zoom-strip" title="Radar &amp; Wavefield Optical Zoom (0.55x .. 1.82x)&#10;&bull; Scroll Wheel on Radar or Wavefield (Shift+Wheel = Fine)&#10;&bull; Drag Slider or Double-Click to Reset to 1.00x Detent"></div>
+      </div>
     </section>
   </main>
 
@@ -260,7 +269,7 @@
         <span id="hudTitle" class="hud-title">ERGOSPHERIC WAVEFIELD LAB &mdash; VARIABLE-N AUTOPOIET DEQUE &amp; 128 SEMAPHORES</span>
         <span id="focusBadge" class="focus-pill">FOCUS: N1: E2 (1/1) &bull; NATIVE</span>
       </div>
-      <div id="hudDetail" class="hud-detail">Deck 1 PLAY/CUE (, / .) = Front (+/- Low/Inner) &bull; Deck 2 PLAY/CUE (- / =) = Back (+/- High/Outer) &bull; Keys 1-4 = Modes &bull; T = Topo &bull; G = Regime.</div>
+      <div id="hudDetail" class="hud-detail">Deck 1 (, / .) = Front (-/+) &bull; Deck 2 (- / +) = Back (-/+) &bull; &larr;/&rarr; or [/] = Focus &bull; &uarr;/&darr; = Spin (Shift = Fine) &bull; A = Auto &bull; 1-4 = Modes &bull; T = Topo &bull; G = Regime.</div>
     </div>
   </section>
 
@@ -340,6 +349,8 @@
     let syncTopoUI = null;
     let syncRegimeUI = null;
     let syncFaderUI = null;
+    let syncZoomUI = null;
+    let syncAudioImmediate = null;
     let syncMidiLeds = null;
     let logTelemetryEvent = null;
 
@@ -356,7 +367,7 @@
     ];
 
     function pitchSpecForStep(step) {
-      const st       = Math.round(step);
+      const st       = clamp(Math.round(step), -4, 11);
       const degIdx   = modPos(st, 8);
       const blockOct = Math.floor(st / 8.0);
       const deg      = PHRYGIAN_DEGS[degIdx];
@@ -370,6 +381,40 @@
         ratioStr: blockOct === 0 ? deg.str : ratio.toFixed(2).replace(/\.?0+$/, ''),
         defSpin:  deg.spin
       };
+    }
+
+    // Keeps the active Deque's Phrygian pitch window centered around the canonical
+    // E2..C4 equator (within [-4..11] = E1..D5) so asymmetric push/pop conveyors
+    // (e.g. +Back coupled with -Front) can never drift into clipped high pitches.
+    function normalizeDequePitches() {
+      const nodes = lattice.nodes;
+      const n     = nodes.length;
+      if (n <= 0) return;
+      const splitIdx   = Math.ceil(n / 2.0);
+      const canonStart = 4 - splitIdx;
+      const maxTilt    = (n <= 3 || n >= 16) ? 0 : 1;
+      const minStart   = Math.max(-4, canonStart - maxTilt);
+      const maxStart   = Math.min(12 - n, canonStart + maxTilt);
+      const order      = Array.from({ length: n }, (_, k) => k).sort((a, b) => {
+        const sa = nodes[a].pitchStep !== undefined ? nodes[a].pitchStep : a;
+        const sb = nodes[b].pitchStep !== undefined ? nodes[b].pitchStep : b;
+        return sa === sb ? (a - b) : (sa - sb);
+      });
+      const rawStart  = nodes[order[0]].pitchStep !== undefined ? nodes[order[0]].pitchStep : canonStart;
+      const startStep = clamp(rawStart, minStart, maxStart);
+
+      for (let rank = 0; rank < n; rank++) {
+        const nd      = nodes[order[rank]];
+        const tgtStep = startStep + rank;
+        if (nd.pitchStep !== tgtStep) {
+          const ps      = pitchSpecForStep(tgtStep);
+          const hasProj = nd.mods && nd.mods.projection > 0.0;
+          const projMul = hasProj ? clamp(nd.formRatio / Math.max(0.0625, nd.baseRatio), 0.25, 4.0) : 1.0;
+          nd.pitchStep  = ps.step;
+          nd.baseRatio  = ps.ratio;
+          nd.formRatio  = clamp(ps.ratio * projMul, 0.25, 16.0);
+        }
+      }
     }
 
     // Centered Hexagonal Shell Coordinates (Shells 0, 1, 2 for N <= 16)
@@ -425,6 +470,11 @@
         gpuSpinStat:    -22.0,
         gpuSpinRet:     -2.2,
         gpuTemp:        0.55,
+        gpuMass:        0.000028,
+        gpuValve:       0.0,
+        gpuPol:         ps.ratio >= 1.95 ? 1.0 : -1.0,
+        gpuChi:         chi0,
+        gpuSat:         -10.0,
         mods: {
           shell: 0, amp: 0, projection: 0, damping: 0, cloudKill: 0,
           gate: 0, armorBreak: 0, cloak: 0, pinned: 0, sleep: 0,
@@ -656,6 +706,7 @@
       fundMidi: 28, accretion: 0.54, coupling: 0.56, torsion: 0.00,
       upperGain: 0.88, lowerGain: 0.94, solitonGain: 0.52, cavernGain: 0.34, focusSelect: 0,
       activeRegime: 0, activeTopology: 0, radarIsoMix: 0.0, radarZoomScale: 1.0,
+      radarZoomNorm: 0.5, radarUserZoom: 1.0,
       padBank: 0, padBankLatch: false, d1Mode: 0, d2Mode: 0, d1HwOct: 0, d2HwOct: 0,
       d1GuiLock: false, d2GuiLock: false, faderWinOff: 0
     };
@@ -860,6 +911,26 @@
       if (syncMidiLeds) syncMidiLeds(false);
     }
 
+    function nudgeFocusSpin(delta) {
+      const nodes = lattice.nodes, n = nodes.length;
+      if (n <= 0) return 0.5;
+      const fIdx = clamp(lattice.focusNode, 0, n - 1);
+      const nd   = nodes[fIdx];
+      const next = clamp((nd.spinTarget || 0.5) + delta, 0.05, 1.00);
+      nd.spinTarget = next;
+      syncFaderSpecs();
+      if (syncAudioImmediate) syncAudioImmediate();
+      return next;
+    }
+
+    function setRadarZoomNorm(normVal, snapDetent) {
+      let nClp = clamp(normVal, 0.0, 1.0);
+      if (snapDetent && Math.abs(nClp - 0.5) < 0.026) nClp = 0.5;
+      state.radarZoomNorm = nClp;
+      state.radarUserZoom = Math.pow(1.82, (nClp - 0.5) * 2.0);
+      if (syncZoomUI) syncZoomUI();
+    }
+
     function setGpuRegime(rIdx) {
       const wrapped = modPos(Math.round(rIdx), 4);
       const names = ['1: Ergospheric Lattice', '2: Cymatic Phased Array', '3A: Wormhole (Quasi-Static c=inf)', '3B: Wormhole (Causally Retarded)'];
@@ -963,7 +1034,13 @@
       }
       const isFront = (side === 'front');
       const parent  = isFront ? nodes[0] : nodes[nOld - 1];
-      const newStep = parent.pitchStep + (isFront ? -1 : 1);
+      let minStep = Infinity, maxStep = -Infinity;
+      for (let k = 0; k < nOld; k++) {
+        const st = nodes[k].pitchStep !== undefined ? nodes[k].pitchStep : k;
+        if (st < minStep) minStep = st;
+        if (st > maxStep) maxStep = st;
+      }
+      const newStep = isFront ? (minStep - 1) : (maxStep + 1);
       const newNode = makeNode(isFront ? 0 : nOld, newStep, parent.x, parent.y, parent);
 
       if (isFront) {
@@ -980,10 +1057,12 @@
         nodes.push(newNode);
       }
 
+      normalizeDequePitches();
       relabelNodes();
       if (lattice.graphTopo === 'wormhole') lattice.wormholeEdges = null;
       startLayoutMorph(state.activeTopology, 0.32);
       syncFaderSpecs();
+      if (syncAudioImmediate) syncAudioImmediate();
       if (playSealAudio) {
         const baseE2 = 440.0 * Math.pow(2.0, (state.fundMidi + 12 - 69.0) / 12.0);
         playSealAudio(baseE2 * newNode.formRatio, nodes.length, 4, 0.85, newNode.pan, 0.18);
@@ -1036,10 +1115,12 @@
         nd.iceTargetNode = clamp(isFront ? (nd.iceTargetNode - 1) : nd.iceTargetNode, 0, nNew - 1);
       });
 
+      normalizeDequePitches();
       relabelNodes();
       if (lattice.graphTopo === 'wormhole') lattice.wormholeEdges = null;
       startLayoutMorph(state.activeTopology, 0.32);
       syncFaderSpecs();
+      if (syncAudioImmediate) syncAudioImmediate();
       if (playSealAudio) {
         const baseE2 = 440.0 * Math.pow(2.0, (state.fundMidi + 12 - 69.0) / 12.0);
         playSealAudio(baseE2 * removed.formRatio, nNew, 6, 0.75, removed.pan, 0.15);
@@ -1087,9 +1168,11 @@
           this.pk0 = 0; this.pk1 = 0; this.pk2 = 0;
           this.pk3 = 0; this.pk4 = 0; this.pk5 = 0; this.pk6 = 0;
 
-          // Sub-Harmonic Floor (E1 = 41.2034 Hz + B1 Fifth + Tectonic Quake)
+          // Sub-Harmonic Floor (Tight E1 = 41.2 Hz + E2/B1/B2 Upper-Bass Chest + Tectonic Quake)
           this.fundMidi = 28.0;
           this.subPhaseE1 = 0.0;
+          this.subPhaseE2 = 0.0;
+          this.subPhaseB2 = 0.0;
           this.b1PhaseL = 0.0; this.b1PrevL = 0.0;
           this.b1PhaseR = 0.25; this.b1PrevR = 0.0;
           this.quakeEnvA = 0.0; this.quakeEnvB = 0.0;
@@ -1097,8 +1180,11 @@
           this.subNoiseLpf = this.makeBiquad();
           this.subRes1 = this.makeResonz();
           this.subRes2 = this.makeResonz();
+          this.subRes3 = this.makeResonz();
           this.subOutLpfL = this.makeBiquad();
           this.subOutLpfR = this.makeBiquad();
+          this.subOutHpfL = this.makeBiquad();
+          this.subOutHpfR = this.makeBiquad();
           this.subDcL = { x1: 0, y1: 0 };
           this.subDcR = { x1: 0, y1: 0 };
 
@@ -1119,6 +1205,8 @@
             seen: false,
             uid: -1,
             row: 1,
+            rowS: 1.0,
+            rowTgt: 1.0,
             lifeEnv: 0.0,
             pan: 0.0, panTgt: 0.0,
             spin: 0.52, spinTgt: 0.52,
@@ -1128,10 +1216,13 @@
             ratio: 1.0, ratioTgt: 1.0,
             modGlow: 0.0, modGlowTgt: 0.0,
             harmRatio: 1.4983,
-            fmTilt: 1.0, pinkTilt: 1.0, subBlend: 0.0, formGain: 1.25,
+            fmTilt: 1.0, pinkTilt: 1.0, subBlend: 0.0, chestBlend: 0.0,
+            formGain: 1.45, rowGain: 0.56, upSend: 0.0, loSend: 1.0,
             modPhase: (i * 0.61) % 6.283185, modPrev: 0.0,
             carPhaseL: (i * 0.43) % 6.283185, carPhaseR: (i * 0.43 + 0.2) % 6.283185,
             subCarPhaseL: (i * 0.215) % 6.283185, subCarPhaseR: (i * 0.215 + 0.1) % 6.283185,
+            chest2PhaseL: (i * 0.86) % 6.283185, chest2PhaseR: (i * 0.86 + 0.18) % 6.283185,
+            chest3PhaseL: (i * 1.29) % 6.283185, chest3PhaseR: (i * 1.29 + 0.24) % 6.283185,
             dustEnvA: 0.0, dustEnvB: 0.0,
             pingRes: this.makeResonz(),
             formResL: this.makeResonz(),
@@ -1174,14 +1265,26 @@
           this.sealR2   = [1.2500, 1.4142, 1.3333, 1.0667, 1.2500, 1.1892, 1.5000, 1.1250, 1.5000, 1.3333];
           this.sealR3   = [1.4983, 1.7818, 1.6000, 1.4142, 1.4983, 1.4983, 2.0000, 1.4983, 2.2449, 1.7500];
           this.sealR4   = [2.0000, 2.3784, 2.1333, 1.8750, 2.0000, 2.1189, 2.6667, 2.2500, 3.0000, 2.5000];
-          this.sealLCut = [2200.0, 2300.0, 2400.0, 1450.0, 2600.0, 1950.0, 3100.0, 2350.0, 3400.0, 2900.0];
-          this.sealRq   = [0.024,  0.026,  0.022,  0.034,  0.020,  0.026,  0.019,  0.030,  0.018,  0.023];
+          this.sealLCut = [2200.0, 2300.0, 2400.0, 1450.0, 2600.0, 1950.0, 3100.0, 2350.0, 3300.0, 2900.0];
+          this.sealRq   = [0.024,  0.026,  0.022,  0.034,  0.020,  0.026,  0.019,  0.030,  0.019,  0.023];
 
-          // Spatial Diffusion & Hadamard 2x2 Cavern FDN Buffers
-          this.lowerSendHpf160L = this.makeBiquad();
-          this.lowerSendHpf160R = this.makeBiquad();
-          this.lowerSendHpf190L = this.makeBiquad();
-          this.lowerSendHpf190R = this.makeBiquad();
+          // K-Weighted Lookahead Bus Levelers & Isolated Transient Ceilings (01_ergo_AudioDSP.scd match)
+          this.loBusHpfL = this.makeBiquad(); this.loBusHpfR = this.makeBiquad();
+          this.loScHpfL  = this.makeBiquad(); this.loScHpfR  = this.makeBiquad();
+          this.upComp    = this.makeCompander(0.012, 0.52, 0.46, 0.016, 0.24, 1.22);
+          this.upLim     = this.makeTrueLimiter(0.76, 0.018);
+          this.loComp    = this.makeCompander(0.014, 0.52, 0.44, 0.018, 0.28, 1.42);
+          this.loLim     = this.makeTrueLimiter(0.82, 0.022);
+          this.soComp    = this.makeCompander(0.010, 0.40, 0.30, 0.014, 0.18, 1.00);
+          this.soLim     = this.makeTrueLimiter(0.48, 0.008);
+          this.seComp    = this.makeCompander(0.010, 0.40, 0.30, 0.014, 0.18, 1.00);
+          this.seLim     = this.makeTrueLimiter(0.44, 0.008);
+
+          // Spatial Diffusion & Passive Hadamard 2x2 Cavern FDN Buffers
+          this.lowerSendHpf145L = this.makeBiquad();
+          this.lowerSendHpf145R = this.makeBiquad();
+          this.lowerSendHpf175L = this.makeBiquad();
+          this.lowerSendHpf175R = this.makeBiquad();
 
           this.chamPreL = this.makeDelay(Math.ceil(sr * 0.05));
           this.chamPreR = this.makeDelay(Math.ceil(sr * 0.05));
@@ -1212,9 +1315,14 @@
           this.cavTankLpfL = this.makeBiquad(); this.cavTankLpfR = this.makeBiquad();
           this.cavDcL = { x1: 0, y1: 0 }; this.cavDcR = { x1: 0, y1: 0 };
 
-          // Master 24Hz HPF, protective limiter, 20Hz RMS & 60Hz Background Heartbeat
-          this.mastHpfL = this.makeBiquad(); this.mastHpfR = this.makeBiquad();
-          this.limGain = 1.0;
+          // Cone-safe 28Hz+34Hz Subsonic Filter, K-Weighted Lookahead Glue, -1.1 dBTP Brickwall Limiter
+          this.mastHpf28L = this.makeBiquad(); this.mastHpf28R = this.makeBiquad();
+          this.mastHpf34L = this.makeBiquad(); this.mastHpf34R = this.makeBiquad();
+          this.mastDcL    = { x1: 0, y1: 0 };  this.mastDcR    = { x1: 0, y1: 0 };
+          this.mixScHpfL  = this.makeBiquad(); this.mixScHpfR  = this.makeBiquad();
+          this.mastComp   = this.makeCompander(0.016, 0.68, 0.38, 0.018, 0.26, 1.06);
+          this.mastLim    = this.makeTrueLimiter(0.88, 0.022);
+
           this.rmsSubLpf = this.makeBiquad();
           this.rmsMidRes = this.makeResonz();
           this.subEnv = 0.0; this.midEnv = 0.0; this.cavEnv = 0.0;
@@ -1223,30 +1331,45 @@
           this.telemDiv = 0;
 
           // Static filter setup
-          this.setBiquadHPF(this.subNoiseHpf, 55.0, 0.7071);
-          this.setBiquadLPF(this.subNoiseLpf, 320.0, 0.7071);
-          this.setBiquadHPF(this.lowerSendHpf160L, 160.0, 0.7071);
-          this.setBiquadHPF(this.lowerSendHpf160R, 160.0, 0.7071);
-          this.setBiquadHPF(this.lowerSendHpf190L, 190.0, 0.7071);
-          this.setBiquadHPF(this.lowerSendHpf190R, 190.0, 0.7071);
+          this.setBiquadHPF(this.subNoiseHpf, 60.0, 0.7071);
+          this.setBiquadLPF(this.subNoiseLpf, 390.0, 0.7071);
+          this.setBiquadHPF(this.subOutHpfL, 36.0, 0.7071);
+          this.setBiquadHPF(this.subOutHpfR, 36.0, 0.7071);
+          this.setBiquadHPF(this.loBusHpfL, 38.0, 0.7071);
+          this.setBiquadHPF(this.loBusHpfR, 38.0, 0.7071);
+          this.setBiquadHPF(this.loScHpfL, 125.0, 0.7071);
+          this.setBiquadHPF(this.loScHpfR, 125.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf145L, 145.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf145R, 145.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf175L, 175.0, 0.7071);
+          this.setBiquadHPF(this.lowerSendHpf175R, 175.0, 0.7071);
           this.setBiquadLPF(this.chamLpfL, 3400.0, 0.7071);
           this.setBiquadLPF(this.chamLpfR, 3400.0, 0.7071);
-          this.setBiquadHPF(this.chamHpfL, 155.0, 0.7071);
-          this.setBiquadHPF(this.chamHpfR, 155.0, 0.7071);
+          this.setBiquadHPF(this.chamHpfL, 140.0, 0.7071);
+          this.setBiquadHPF(this.chamHpfR, 140.0, 0.7071);
           this.setBiquadLPF(this.chamOutLpfL, 2800.0, 0.7071);
           this.setBiquadLPF(this.chamOutLpfR, 2800.0, 0.7071);
           this.setBiquadLPF(this.cavInLpfL, 4200.0, 0.7071);
           this.setBiquadLPF(this.cavInLpfR, 4200.0, 0.7071);
-          this.setBiquadHPF(this.cavInHpfL, 130.0, 0.7071);
-          this.setBiquadHPF(this.cavInHpfR, 130.0, 0.7071);
-          this.setBiquadHPF(this.cavTankHpfL, 125.0, 0.7071);
-          this.setBiquadHPF(this.cavTankHpfR, 125.0, 0.7071);
-          this.setBiquadHPF(this.mastHpfL, 24.0, 0.7071);
-          this.setBiquadHPF(this.mastHpfR, 24.0, 0.7071);
+          this.setBiquadHPF(this.cavInHpfL, 125.0, 0.7071);
+          this.setBiquadHPF(this.cavInHpfR, 125.0, 0.7071);
+          this.setBiquadHPF(this.cavTankHpfL, 120.0, 0.7071);
+          this.setBiquadHPF(this.cavTankHpfR, 120.0, 0.7071);
+          this.setBiquadHPF(this.mastHpf28L, 28.0, 0.7071);
+          this.setBiquadHPF(this.mastHpf28R, 28.0, 0.7071);
+          this.setBiquadHPF(this.mastHpf34L, 34.0, 0.7071);
+          this.setBiquadHPF(this.mastHpf34R, 34.0, 0.7071);
+          this.setBiquadHPF(this.mixScHpfL, 165.0, 0.7071);
+          this.setBiquadHPF(this.mixScHpfR, 165.0, 0.7071);
           this.setBiquadLPF(this.rmsSubLpf, 120.0, 0.7071);
           this.setResonz(this.rmsMidRes, 900.0, 0.85);
 
           this.port.onmessage = (ev) => this.handleMessage(ev.data);
+        }
+
+        softSat(x, k) {
+          const u = x * k;
+          return x / Math.sqrt(1.0 + u * u);
         }
 
         makeBiquad() { return { b0: 1, b1: 0, b2: 0, a1: 0, a2: 0, x1: 0, x2: 0, y1: 0, y2: 0 }; }
@@ -1257,6 +1380,93 @@
           const dSamps = Math.max(2, Math.round(this.sr * delaySec));
           const g = Math.pow(0.001, delaySec / Math.max(0.02, decaySec));
           return { buf: new Float32Array(dSamps), idx: 0, len: dSamps, g: Math.min(0.88, g) };
+        }
+
+        makeCompander(dlySec, thresh, slopeAbove, attSec, relSec, makeup) {
+          const dSamps = Math.max(2, Math.round(this.sr * dlySec));
+          const len = dSamps + 2;
+          return {
+            bufL: new Float32Array(len),
+            bufR: new Float32Array(len),
+            len: len,
+            dSamps: dSamps,
+            idx: 0,
+            env: 0.0,
+            gain: makeup,
+            gainTgt: makeup,
+            div: 0,
+            thresh: thresh,
+            exp: slopeAbove - 1.0,
+            att: 1.0 - Math.exp(-1.0 / (Math.max(0.001, attSec) * this.sr)),
+            rel: 1.0 - Math.exp(-1.0 / (Math.max(0.005, relSec) * this.sr)),
+            makeup: makeup,
+            outL: 0.0,
+            outR: 0.0
+          };
+        }
+
+        stepCompander(c, inL, inR, ctlVal) {
+          c.env += (ctlVal - c.env) * (ctlVal > c.env ? c.att : c.rel);
+          if ((c.div++ & 3) === 0) {
+            c.gainTgt = (c.env > c.thresh ? Math.pow(c.env / c.thresh, c.exp) : 1.0) * c.makeup;
+          }
+          c.gain += (c.gainTgt - c.gain) * 0.25;
+          c.bufL[c.idx] = inL;
+          c.bufR[c.idx] = inR;
+          let rIdx = c.idx - c.dSamps;
+          if (rIdx < 0) rIdx += c.len;
+          c.outL = c.bufL[rIdx] * c.gain;
+          c.outR = c.bufR[rIdx] * c.gain;
+          c.idx++; if (c.idx >= c.len) c.idx = 0;
+        }
+
+        makeTrueLimiter(ceil, lookaheadSec) {
+          const L = Math.max(16, Math.round(this.sr * lookaheadSec));
+          const len = L * 2;
+          return {
+            bufL: new Float32Array(len),
+            bufR: new Float32Array(len),
+            L: L,
+            len: len,
+            invL: 1.0 / L,
+            idx: 0,
+            cnt: 0,
+            inPeak: 0.0,
+            prevReq: 1.0,
+            gain: 1.0,
+            tgtGain: 1.0,
+            slope: 0.0,
+            ceil: ceil,
+            outL: 0.0,
+            outR: 0.0
+          };
+        }
+
+        stepTrueLimiter(lim, inL, inR) {
+          const oL = lim.bufL[lim.idx];
+          const oR = lim.bufR[lim.idx];
+          lim.bufL[lim.idx] = inL;
+          lim.bufR[lim.idx] = inR;
+          lim.idx++; if (lim.idx >= lim.len) lim.idx = 0;
+
+          const pk = Math.max(Math.abs(inL), Math.abs(inR));
+          if (pk > lim.inPeak) lim.inPeak = pk;
+
+          lim.gain += lim.slope;
+          lim.outL = oL * lim.gain;
+          lim.outR = oR * lim.gain;
+
+          lim.cnt++;
+          if (lim.cnt >= lim.L) {
+            lim.gain = lim.tgtGain;
+            const req = lim.inPeak > lim.ceil ? (lim.ceil / lim.inPeak) : 1.0;
+            const tgt = Math.min(lim.prevReq, req);
+            lim.tgtGain = tgt;
+            lim.slope = (tgt - lim.gain) * lim.invL;
+            lim.prevReq = req;
+            lim.inPeak = 0.0;
+            lim.cnt = 0;
+          }
         }
 
         setBiquadLPF(f, freq, q) {
@@ -1351,10 +1561,10 @@
           return out;
         }
 
-        tuneSlotBand(sl, row) {
-          sl.row = row;
-          const hCut = row === 0 ? 120.0 : 58.0;
-          const lCut = row === 0 ? Math.max(1800.0, Math.min(2650.0, 1950.0 + sl.energy * 650.0)) : 2200.0;
+        tuneSlotBand(sl, rowS) {
+          const hCut   = 120.0 + (64.0 - 120.0) * rowS;
+          const lCutUp = Math.max(1800.0, Math.min(2650.0, 1950.0 + sl.energy * 650.0));
+          const lCut   = lCutUp + (2350.0 - lCutUp) * rowS;
           this.setBiquadHPF(sl.hpfL, hCut, 0.7071);
           this.setBiquadHPF(sl.hpfR, hCut, 0.7071);
           this.setBiquadLPF(sl.lpfL, lCut, 0.7071);
@@ -1414,10 +1624,13 @@
               const off  = i * 9;
               const uid  = nb[off + 0] | 0;
               const row  = nb[off + 1] | 0;
+              const rowF = row > 0 ? 1.0 : 0.0;
               const res  = this.allocOscSlot(uid);
               const sl   = res.slot;
               sl.seen       = true;
               sl.releasing  = false;
+              sl.row        = row;
+              sl.rowTgt     = rowF;
               sl.panTgt     = nb[off + 2];
               sl.spinTgt    = nb[off + 3];
               sl.energyTgt  = nb[off + 4];
@@ -1426,13 +1639,15 @@
               sl.ratioTgt   = nb[off + 7];
               sl.modGlowTgt = nb[off + 8];
               if (res.fresh) {
+                sl.rowS = rowF;
                 sl.pan = sl.panTgt; sl.spin = sl.spinTgt; sl.energy = sl.energyTgt;
                 sl.pulse = sl.pulseTgt; sl.weight = sl.weightTgt; sl.ratio = sl.ratioTgt;
                 sl.modGlow = sl.modGlowTgt;
                 sl.harmRatio = sl.spin >= 0 ? 1.4983 : 1.4142;
-                this.tuneSlotBand(sl, row);
-              } else if (sl.row !== row) {
-                this.tuneSlotBand(sl, row);
+                sl.upSend = Math.sqrt(Math.max(0.0, 1.0 - rowF));
+                sl.loSend = Math.sqrt(Math.max(0.0, rowF));
+                sl.rowGain = 0.35 + 0.21 * rowF;
+                this.tuneSlotBand(sl, rowF);
               }
             }
             for (let k = 0; k < 24; k++) {
@@ -1455,14 +1670,16 @@
             this.quakeEnvB = 1.0;
 
           } else if (msg.type === 'soliton') {
-            const v = this.allocVoice();
+            const v        = this.allocVoice();
+            const microDly = (this.whiteNoise() * 0.5 + 0.5) * 0.011;
+            const microDet = 1.0 + this.whiteNoise() * 0.0018;
             this.resetVoiceFilters(v);
             v.active   = true;
             v.type     = 0;
-            v.t        = 0.0;
-            v.dur      = Math.max(0.62, Math.min(3.10, msg.durSec));
-            v.fA       = Math.max(45.0, Math.min(2400.0, msg.fStart));
-            v.fB       = Math.max(45.0, Math.min(2400.0, msg.fEnd));
+            v.t        = -microDly;
+            v.dur      = Math.max(0.24, Math.min(3.10, msg.durSec));
+            v.fA       = Math.max(45.0, Math.min(2400.0, msg.fStart * microDet));
+            v.fB       = Math.max(45.0, Math.min(2400.0, msg.fEnd * microDet));
             v.panStart = Math.max(-0.88, Math.min(0.88, msg.panStart));
             v.panEnd   = Math.max(-0.88, Math.min(0.88, msg.panEnd));
             v.spin     = Math.max(0.04, Math.min(1.15, msg.spin));
@@ -1471,7 +1688,7 @@
 
             this.setBiquadHPF(v.noiseHpf, 78.0, 0.7071);
             this.setBiquadLPF(v.noiseLpf, 2350.0, 0.7071);
-            this.setBiquadHPF(v.outHpf1, 75.0, 0.64);
+            this.setBiquadHPF(v.outHpf1, 75.0, 0.7071);
 
             const mRatiosA = [1.0, 1.4983, 2.1189];
             const mRatiosB = [1.0, v.chiRatio, 2.1189];
@@ -1483,14 +1700,16 @@
             this.setBiquadLPF(v.apLpf, 280.0, 0.7071);
 
           } else if (msg.type === 'seal') {
-            const v    = this.allocVoice();
-            const elem = Math.max(0, Math.min(9, msg.elem | 0));
+            const v        = this.allocVoice();
+            const elem     = Math.max(0, Math.min(9, msg.elem | 0));
+            const microDly = (this.whiteNoise() * 0.5 + 0.5) * 0.009;
+            const microDet = 1.0 + this.whiteNoise() * 0.0014;
             this.resetVoiceFilters(v);
             v.active   = true;
             v.type     = 1;
-            v.t        = 0.0;
-            v.dur      = Math.max(0.32, Math.min(2.8, msg.durSec || 1.30));
-            v.fA       = Math.max(48.0, Math.min(2000.0, msg.freq));
+            v.t        = -microDly;
+            v.dur      = Math.max(0.28, Math.min(2.8, msg.durSec || 1.30));
+            v.fA       = Math.max(48.0, Math.min(2000.0, msg.freq * microDet));
             v.modeIdx  = msg.mode | 0;
             v.panStart = Math.max(-0.85, Math.min(0.85, msg.pan));
             v.level    = msg.level || 0.26;
@@ -1521,17 +1740,16 @@
           const lagFast  = 1.0 - Math.exp(-1.0 / (0.06 * sr));
           const lagPan   = 1.0 - Math.exp(-1.0 / (0.08 * sr));
           const lagMed   = 1.0 - Math.exp(-1.0 / (0.12 * sr));
+          const lagRow   = 1.0 - Math.exp(-1.0 / (0.16 * sr));
           const lagSlow  = 1.0 - Math.exp(-1.0 / (0.35 * sr));
-          const lifeAtt  = 1.0 - Math.exp(-1.0 / (0.09 * sr));
-          const lifeRel  = Math.exp(-1.0 / (0.095 * sr));
-          const quakeAtt = Math.exp(-1.0 / (0.015 * sr));
-          const quakeDec = Math.exp(-1.0 / (0.950 * sr));
+          const lifeAtt  = 1.0 - Math.exp(-1.0 / (0.11 * sr));
+          const lifeRel  = Math.exp(-1.0 / (0.12 * sr));
+          const quakeAtt = Math.exp(-1.0 / (0.034 * sr));
+          const quakeDec = Math.exp(-1.0 / (0.900 * sr));
           const dustA    = Math.exp(-1.0 / (0.004 * sr));
           const dustB    = Math.exp(-1.0 / (0.045 * sr));
           const rmsAtt   = 1.0 - Math.exp(-1.0 / (0.015 * sr));
           const rmsRel   = 1.0 - Math.exp(-1.0 / (0.140 * sr));
-          const limAtt   = 1.0 - Math.exp(-1.0 / (0.002 * sr));
-          const limRel   = 1.0 - Math.exp(-1.0 / (0.060 * sr));
 
           const rootE1 = 440.0 * Math.pow(2.0, (this.fundMidi - 69.0) / 12.0);
           const baseE2 = rootE1 * 2.0;
@@ -1551,50 +1769,53 @@
             const qEnv = Math.max(0.0, this.quakeEnvB - this.quakeEnvA);
 
             if ((s & 31) === 0) {
-              const subFreq = rootE1 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0);
+              const subFreq = Math.max(32.0, Math.min(110.0, rootE1 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0)));
               const subRq   = Math.max(0.025, 0.08 - this.cryo * 0.04);
-              this.setResonz(this.subRes1, Math.max(60.0, Math.min(400.0, subFreq * 2.0)), subRq);
-              this.setResonz(this.subRes2, Math.max(60.0, Math.min(400.0, subFreq * 3.0)), subRq);
-              const subLpfCut = 185.0 + this.orderR * 140.0 + qEnv * 90.0;
+              this.setResonz(this.subRes1, Math.max(65.0, Math.min(420.0, subFreq * 2.0)), subRq);
+              this.setResonz(this.subRes2, Math.max(85.0, Math.min(460.0, subFreq * 3.0)), subRq);
+              this.setResonz(this.subRes3, Math.max(110.0, Math.min(520.0, subFreq * 4.0)), subRq);
+              const subLpfCut = 250.0 + this.orderR * 165.0 + qEnv * 100.0;
               this.setBiquadLPF(this.subOutLpfL, subLpfCut, 0.7071);
               this.setBiquadLPF(this.subOutLpfR, subLpfCut, 0.7071);
-              this.setBiquadLPF(this.cavTankLpfL, 2400.0 + this.cryo * 1400.0, 0.7071);
-              this.setBiquadLPF(this.cavTankLpfR, 2400.0 + this.cryo * 1400.0, 0.7071);
+              this.setBiquadLPF(this.cavTankLpfL, 2400.0 + this.cryo * 1300.0, 0.7071);
+              this.setBiquadLPF(this.cavTankLpfR, 2400.0 + this.cryo * 1300.0, 0.7071);
 
               for (let k = 0; k < 24; k++) {
                 const nd = this.oscSlots[k];
                 if (!nd.active) continue;
-                const f0        = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
-                const fmTilt    = Math.pow(175.0 / Math.max(175.0, f0), 0.58);
-                const pinkTilt  = Math.pow(185.0 / Math.max(185.0, f0), 0.46);
-                const subBlend  = Math.max(0.0, Math.min(0.62, (f0 - 220.0) / 340.0));
-                nd.fmTilt       = fmTilt;
-                nd.pinkTilt     = pinkTilt;
-                nd.subBlend     = subBlend;
-                nd.formGain     = nd.row === 0 ? (1.05 * Math.sqrt(fmTilt)) : 1.25;
+                const f0         = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
+                const rS         = nd.rowS;
+                const fmTilt     = Math.pow(180.0 / Math.max(180.0, f0), 0.56);
+                const pinkTilt   = Math.pow(220.0 / Math.max(220.0, f0), 0.38);
+                const subBlend   = Math.max(0.0, Math.min(0.62, (f0 - 220.0) / 340.0));
+                const chestBlend = Math.max(0.0, Math.min(0.76, (235.0 - f0) / 160.0)) * (0.22 + 0.78 * rS);
+                const fgUp       = 1.05 * Math.sqrt(fmTilt);
+                nd.fmTilt        = fmTilt;
+                nd.pinkTilt      = pinkTilt;
+                nd.subBlend      = subBlend;
+                nd.chestBlend    = chestBlend;
+                nd.formGain      = fgUp + (1.52 - fgUp) * rS;
+                nd.rowGain       = 0.35 + 0.21 * rS;
+                nd.upSend        = Math.sqrt(Math.max(0.0, 1.0 - rS));
+                nd.loSend        = Math.sqrt(Math.max(0.0, rS));
 
-                const pingF     = Math.max(90.0, Math.min(2200.0, f0 * (2.0 + nd.pulse * 0.12)));
+                const pingF     = Math.max(95.0, Math.min(2200.0, f0 * (2.0 + nd.pulse * 0.12)));
                 const pingQ     = Math.max(0.024, Math.min(0.085, 0.055 - nd.modGlow * 0.015));
-                const rawThroat = f0 * (1.6 + nd.energy * 2.2 + nd.pulse * 0.45);
-                const throatF   = nd.row === 0
-                  ? Math.max(180.0, Math.min(1750.0, 220.0 + Math.max(0.0, rawThroat - 220.0) * 0.48))
-                  : Math.max(105.0, Math.min(2200.0, rawThroat));
-                const throatRq  = nd.row === 0 ? 0.44 : 0.36;
+                const rawThroat = f0 * (1.75 + nd.energy * 2.25 + nd.pulse * 0.45);
+                const thrUp     = Math.max(180.0, Math.min(1750.0, 220.0 + Math.max(0.0, rawThroat - 220.0) * 0.48));
+                const thrLo     = Math.max(125.0, Math.min(2300.0, rawThroat));
+                const throatF   = thrUp + (thrLo - thrUp) * rS;
+                const throatRq  = 0.44 + (0.35 - 0.44) * rS;
 
                 this.setResonz(nd.pingRes, pingF, pingQ);
                 this.setResonz(nd.formResL, throatF, throatRq);
                 this.setResonz(nd.formResR, throatF, throatRq);
-
-                if (nd.row === 0) {
-                  const lCut = Math.max(1800.0, Math.min(2650.0, 1950.0 + nd.energy * 650.0));
-                  this.setBiquadLPF(nd.lpfL, lCut, 0.7071);
-                  this.setBiquadLPF(nd.lpfR, lCut, 0.7071);
-                }
+                this.tuneSlotBand(nd, rS);
               }
 
               for (let vIdx = 0; vIdx < 40; vIdx++) {
                 const v = this.voices[vIdx];
-                if (v.active && v.type === 0) {
+                if (v.active && v.type === 0 && v.t >= 0.0) {
                   const prog  = Math.min(1.0, v.t / v.dur);
                   const bell  = Math.sin(Math.PI * prog);
                   const shape = 0.28 * bell + 0.72 * bell * bell;
@@ -1606,13 +1827,20 @@
 
             const pNoise = this.pinkNoise();
 
-            // 1. Sub-Harmonic Floor + Tectonic Quake
-            const fundE1 = rootE1 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0);
-            this.subPhaseE1 += twoPi * (fundE1 * (1.0 - qEnv * 0.08)) * invSr;
+            // 1. Sub-Harmonic Floor (E1 + E2/B1/B2 Upper-Bass Chest + Tectonic Quake)
+            const fundE1 = Math.max(32.0, Math.min(110.0, rootE1 * Math.pow(2.0, (this.torsionSemis * 0.25) / 12.0)));
+            this.subPhaseE1 += twoPi * (fundE1 * (1.0 - qEnv * 0.05)) * invSr;
             if (this.subPhaseE1 >= twoPi) this.subPhaseE1 -= twoPi;
-            const subSine = Math.sin(this.subPhaseE1) * (0.48 + this.orderR * 0.30 + qEnv * 0.55);
+            this.subPhaseE2 += twoPi * ((fundE1 * 2.0) * (1.0 - qEnv * 0.04)) * invSr;
+            if (this.subPhaseE2 >= twoPi) this.subPhaseE2 -= twoPi;
+            this.subPhaseB2 += twoPi * ((fundE1 * 3.0) * (1.0 - qEnv * 0.03)) * invSr;
+            if (this.subPhaseB2 >= twoPi) this.subPhaseB2 -= twoPi;
 
-            const fbB1 = 0.35 + (1.0 - this.orderR) * 0.45;
+            const subSine = Math.sin(this.subPhaseE1) * (0.36 + this.orderR * 0.18 + qEnv * 0.22);
+            const octE2   = Math.sin(this.subPhaseE2) * (0.48 + this.orderR * 0.24 + qEnv * 0.28);
+            const twelB2  = Math.sin(this.subPhaseB2) * (0.22 + this.orderR * 0.14 + qEnv * 0.16);
+
+            const fbB1 = 0.30 + (1.0 - this.orderR) * 0.34;
             const fB1  = fundE1 * 1.4983;
             this.b1PhaseL += twoPi * (fB1 - 0.14) * invSr;
             if (this.b1PhaseL >= twoPi) this.b1PhaseL -= twoPi;
@@ -1622,16 +1850,22 @@
             if (this.b1PhaseR >= twoPi) this.b1PhaseR -= twoPi;
             const b1R = Math.sin(this.b1PhaseR + fbB1 * this.b1PrevR); this.b1PrevR = b1R;
 
-            const filtSubN = this.stepBiquad(this.subNoiseLpf, this.stepBiquad(this.subNoiseHpf, pNoise * (0.16 + qEnv * 0.28)));
-            const subRes   = (this.stepResonz(this.subRes1, filtSubN) + this.stepResonz(this.subRes2, filtSubN)) * 1.1;
+            const filtSubN = this.stepBiquad(this.subNoiseLpf, this.stepBiquad(this.subNoiseHpf, pNoise * (0.16 + qEnv * 0.24)));
+            const subRes   = (
+              this.stepResonz(this.subRes1, filtSubN) +
+              this.stepResonz(this.subRes2, filtSubN) +
+              this.stepResonz(this.subRes3, filtSubN) * 0.70
+            ) * 1.25;
 
-            let subL = this.stepDC(this.subDcL, this.stepBiquad(this.subOutLpfL, Math.tanh(subSine + b1L * 0.34 + subRes))) * 0.42;
-            let subR = this.stepDC(this.subDcR, this.stepBiquad(this.subOutLpfR, Math.tanh(subSine + b1R * 0.34 + subRes))) * 0.42;
+            const rawSubL = (subSine + octE2 + twelB2 + b1L * 0.42 + subRes) * 0.80;
+            const rawSubR = (subSine + octE2 + twelB2 + b1R * 0.42 + subRes) * 0.80;
+            const subL = this.stepDC(this.subDcL, this.stepBiquad(this.subOutHpfL, this.stepBiquad(this.subOutLpfL, this.softSat(rawSubL, 0.70)))) * 0.82;
+            const subR = this.stepDC(this.subDcR, this.stepBiquad(this.subOutHpfR, this.stepBiquad(this.subOutLpfR, this.softSat(rawSubR, 0.70)))) * 0.82;
 
             let upperBusL = 0.0, upperBusR = 0.0;
             let lowerBusL = subL, lowerBusR = subR;
 
-            // 2. Variable-N UID-Keyed Relativistic Vortex Oscillators
+            // 2. Variable-N UID-Keyed Relativistic Vortex Oscillators (Dual-Bus Morph + Lower Chest)
             for (let k = 0; k < 24; k++) {
               const nd = this.oscSlots[k];
               if (!nd.active) continue;
@@ -1643,32 +1877,34 @@
                 nd.lifeEnv += (1.0 - nd.lifeEnv) * lifeAtt;
               }
 
+              nd.rowS    += (nd.rowTgt - nd.rowS) * lagRow;
               nd.pan     += (nd.panTgt - nd.pan) * lagPan;
               nd.spin    += (nd.spinTgt - nd.spin) * lagFast;
               nd.energy  += (nd.energyTgt - nd.energy) * lagFast;
               nd.pulse   += (nd.pulseTgt - nd.pulse) * lagFast;
               nd.weight  += (nd.weightTgt - nd.weight) * lagMed;
               nd.ratio   += (nd.ratioTgt - nd.ratio) * lagMed;
-              nd.modGlow += (nd.modGlowTgt - nd.modGlow) * lagFast;
+              nd.modGlow += (nd.modGlowTgt - nd.modGlow) * lagPan;
 
               const harmTgt = nd.spin >= 0.0 ? 1.4983 : 1.4142;
               nd.harmRatio += (harmTgt - nd.harmRatio) * lagMed;
 
-              const spinMag  = Math.max(0.04, Math.min(1.2, Math.abs(nd.spin)));
-              const f0       = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
-              const fmTilt   = nd.fmTilt;
-              const subBlend = nd.subBlend;
-              const modIdx   = (0.28 + nd.energy * 1.35 + nd.modGlow * 0.85) * (0.55 + spinMag * 0.65) * fmTilt;
-              const modFreq  = Math.max(42.0, Math.min(5200.0, f0 * nd.harmRatio));
-              const modFb    = Math.max(0.08, Math.min(0.68, (0.22 + nd.energy * 0.36) * (0.45 + 0.55 * fmTilt)));
+              const spinMag    = Math.max(0.04, Math.min(1.2, Math.abs(nd.spin)));
+              const f0         = Math.max(38.0, Math.min(2600.0, baseE2 * nd.ratio));
+              const fmTilt     = nd.fmTilt;
+              const subBlend   = nd.subBlend;
+              const chestBlend = nd.chestBlend;
+              const rawModIdx  = (0.28 + nd.energy * 1.30 + nd.modGlow * 0.78) * (0.55 + spinMag * 0.62) * fmTilt;
+              const modIdx     = rawModIdx / (1.0 + rawModIdx * 0.18);
+              const modFreq    = Math.max(42.0, Math.min(5200.0, f0 * nd.harmRatio));
+              const modFb      = Math.max(0.08, Math.min(0.56, (0.22 + nd.energy * 0.32) * (0.45 + 0.55 * fmTilt)));
 
               nd.modPhase += twoPi * modFreq * invSr;
               if (nd.modPhase >= twoPi) nd.modPhase -= twoPi;
               const modOut = Math.sin(nd.modPhase + modFb * nd.modPrev);
               nd.modPrev = 0.5 * (modOut + nd.modPrev);
 
-              const pm    = modOut * modIdx;
-              const pmSub = pm * 0.68;
+              const pm = modOut * modIdx;
               nd.carPhaseL += twoPi * Math.max(12.0, f0 + nd.spin * 0.35) * invSr;
               if (nd.carPhaseL >= twoPi) nd.carPhaseL -= twoPi;
               nd.carPhaseR += twoPi * Math.max(12.0, f0 - nd.spin * 0.35) * invSr;
@@ -1679,14 +1915,26 @@
               nd.subCarPhaseR += twoPi * Math.max(12.0, f0 * 0.5 - nd.spin * 0.22) * invSr;
               if (nd.subCarPhaseR >= twoPi) nd.subCarPhaseR -= twoPi;
 
-              const carMainL = Math.sin(nd.carPhaseL + pm);
-              const carMainR = Math.sin(nd.carPhaseR + pm);
-              const carSubL  = Math.sin(nd.subCarPhaseL + pmSub);
-              const carSubR  = Math.sin(nd.subCarPhaseR + pmSub);
-              const mainMix  = 1.0 - subBlend * 0.44;
-              const subMix   = subBlend * 0.78;
-              const carL     = carMainL * mainMix + carSubL * subMix;
-              const carR     = carMainR * mainMix + carSubR * subMix;
+              const f2 = Math.min(2400.0, f0 * 2.0);
+              const f3 = Math.min(3200.0, f0 * 3.0);
+              nd.chest2PhaseL += twoPi * Math.max(18.0, f2 + nd.spin * 0.40) * invSr;
+              if (nd.chest2PhaseL >= twoPi) nd.chest2PhaseL -= twoPi;
+              nd.chest2PhaseR += twoPi * Math.max(18.0, f2 - nd.spin * 0.40) * invSr;
+              if (nd.chest2PhaseR >= twoPi) nd.chest2PhaseR -= twoPi;
+              nd.chest3PhaseL += twoPi * Math.max(24.0, f3 + nd.spin * 0.48) * invSr;
+              if (nd.chest3PhaseL >= twoPi) nd.chest3PhaseL -= twoPi;
+              nd.chest3PhaseR += twoPi * Math.max(24.0, f3 - nd.spin * 0.48) * invSr;
+              if (nd.chest3PhaseR >= twoPi) nd.chest3PhaseR -= twoPi;
+
+              const carMainL  = Math.sin(nd.carPhaseL + pm);
+              const carMainR  = Math.sin(nd.carPhaseR + pm);
+              const carSubL   = Math.sin(nd.subCarPhaseL + pm * 0.68);
+              const carSubR   = Math.sin(nd.subCarPhaseR + pm * 0.68);
+              const carChestL = Math.sin(nd.chest2PhaseL + pm * 0.74) * 0.78 + Math.sin(nd.chest3PhaseL + pm * 0.46) * 0.38;
+              const carChestR = Math.sin(nd.chest2PhaseR + pm * 0.74) * 0.78 + Math.sin(nd.chest3PhaseR + pm * 0.46) * 0.38;
+              const mainScale = (1.0 - subBlend * 0.44) * (1.0 - chestBlend * 0.26);
+              const carL      = carMainL * mainScale + carSubL * subBlend * 0.78 + carChestL * chestBlend;
+              const carR      = carMainR * mainScale + carSubR * subBlend * 0.78 + carChestR * chestBlend;
 
               if ((this.whiteNoise() * 0.5 + 0.5) < (0.6 + spinMag * 4.5) * invSr) {
                 nd.dustEnvA += 1.0; nd.dustEnvB += 1.0;
@@ -1694,28 +1942,28 @@
               nd.dustEnvA *= dustA; nd.dustEnvB *= dustB;
               const dustBurst = Math.max(0.0, nd.dustEnvB - nd.dustEnvA) * pNoise * 0.24;
               const pingBleed = 0.06 * fmTilt * fmTilt;
-              const ping  = this.stepResonz(nd.pingRes, dustBurst + (carMainL + carMainR) * pingBleed) * (2.2 * fmTilt);
-              const formL = this.stepResonz(nd.formResL, Math.tanh(carL * 1.10)) * nd.formGain;
-              const formR = this.stepResonz(nd.formResR, Math.tanh(carR * 1.10)) * nd.formGain;
+              const ping  = this.stepResonz(nd.pingRes, dustBurst + (carMainL + carMainR) * pingBleed) * (2.1 * fmTilt);
+              const formL = this.stepResonz(nd.formResL, this.softSat(carL, 0.75)) * nd.formGain;
+              const formR = this.stepResonz(nd.formResR, this.softSat(carR, 0.75)) * nd.formGain;
 
-              const envScale = 0.42 + nd.energy * 0.30;
-              const carGain  = 0.46 + nd.pulse * 0.14;
+              const envScale = 0.47 + nd.energy * 0.30;
+              const carGain  = 0.49 + nd.pulse * 0.14;
               let sigL = (carL * carGain + formL + ping) * envScale;
               let sigR = (carR * carGain + formR + ping) * envScale;
 
-              sigL = this.stepDC(nd.dcL, this.stepBiquad(nd.lpfL, this.stepBiquad(nd.hpfL, Math.tanh(sigL * 0.78))));
-              sigR = this.stepDC(nd.dcR, this.stepBiquad(nd.lpfR, this.stepBiquad(nd.hpfR, Math.tanh(sigR * 0.78))));
+              sigL = this.stepDC(nd.dcL, this.stepBiquad(nd.lpfL, this.stepBiquad(nd.hpfL, this.softSat(sigL, 0.68))));
+              sigR = this.stepDC(nd.dcR, this.stepBiquad(nd.lpfR, this.stepBiquad(nd.hpfR, this.softSat(sigR, 0.68))));
 
               const angPan = (nd.pan + 1.0) * (Math.PI * 0.25);
-              const wGain  = nd.weight * 0.17 * this.polyScale * nd.pinkTilt * nd.lifeEnv;
+              const wGain  = nd.weight * nd.rowGain * this.polyScale * nd.pinkTilt * nd.lifeEnv;
               const pL = sigL * Math.cos(angPan) * wGain;
               const pR = sigR * Math.sin(angPan) * wGain;
 
-              if (nd.row === 0) { upperBusL += pL; upperBusR += pR; }
-              else              { lowerBusL += pL; lowerBusR += pR; }
+              upperBusL += pL * nd.upSend; upperBusR += pR * nd.upSend;
+              lowerBusL += pL * nd.loSend; lowerBusR += pR * nd.loSend;
             }
 
-            // 3. 40-Voice Solitons & 10-Archetype 4-Mode Seals
+            // 3. 40-Voice Solitons & 10-Archetype 4-Mode Seals (Micro-Dispersed Volleys)
             let solBusL = 0.0, solBusR = 0.0;
             let sealBusL = 0.0, sealBusR = 0.0;
 
@@ -1723,6 +1971,7 @@
               const v = this.voices[vIdx];
               if (!v.active) continue;
               v.t += invSr;
+              if (v.t < 0.0) continue;
               if (v.t >= v.dur) { v.active = false; continue; }
 
               const prog = v.t / v.dur;
@@ -1732,7 +1981,7 @@
                           : Math.pow(1.0 - (prog - 0.58) / 0.42, 2.2);
                 const bell = Math.sin(Math.PI * prog);
                 const air  = this.stepBiquad(v.noiseLpf, this.stepBiquad(v.noiseHpf, pNoise * 0.24)) * (0.44 + 0.56 * bell);
-                const fb   = 0.24 + v.spin * 0.26;
+                const fb   = 0.24 + v.spin * 0.22;
 
                 v.shimPhaseA1 += twoPi * v.fA * invSr; if (v.shimPhaseA1 >= twoPi) v.shimPhaseA1 -= twoPi;
                 const sA1 = Math.sin(v.shimPhaseA1 + fb * v.shimPrevA1); v.shimPrevA1 = sA1;
@@ -1746,14 +1995,14 @@
                 v.shimPhaseB2 += twoPi * (v.fB * v.chiRatio) * invSr; if (v.shimPhaseB2 >= twoPi) v.shimPhaseB2 -= twoPi;
                 const sB2 = Math.sin(v.shimPhaseB2 + fb * v.shimPrevB2); v.shimPrevB2 = sB2;
 
-                const inA = air + (sA1 + sA2) * 0.088 + sB1 * 0.024;
-                const inB = air + (sB1 + sB2) * 0.088 + sA1 * 0.024;
+                const inA = air + (sA1 + sA2) * 0.086 + sB1 * 0.024;
+                const inB = air + (sB1 + sB2) * 0.086 + sA1 * 0.024;
                 const mA  = this.stepResonz(v.resA[0], inA) * 2.35 + this.stepResonz(v.resA[1], inA) * 1.45 + this.stepResonz(v.resA[2], inA) * 0.92;
                 const mB  = this.stepResonz(v.resB[0], inB) * 2.35 + this.stepResonz(v.resB[1], inB) * 1.45 + this.stepResonz(v.resB[2], inB) * 0.92;
 
                 const xfade = Math.min(1.0, prog / 0.82);
-                const morph = mA * (1.0 - xfade) + mB * xfade;
-                let sig = this.stepBiquad(v.outHpf1, this.stepBiquad(v.apLpf, Math.tanh(morph * 1.44))) * 1.28 * env;
+                const morph = (mA * (1.0 - xfade) + mB * xfade) * 1.32;
+                let sig = this.stepBiquad(v.outHpf1, this.stepBiquad(v.apLpf, this.softSat(morph, 0.72))) * 1.50 * env;
                 sig = this.stepDC(v.dc, sig) * v.level;
 
                 const pAng = ((v.panStart + (v.panEnd - v.panStart) * prog) + 1.0) * (Math.PI * 0.25);
@@ -1763,54 +2012,81 @@
                 const env = prog < attFrac ? 0.90 * Math.pow(prog / attFrac, 0.72)
                           : 0.90 * Math.pow(1.0 - (prog - attFrac) / (1.0 - attFrac), 2.3);
                 v.shimPhaseA1 += twoPi * v.fA * invSr; if (v.shimPhaseA1 >= twoPi) v.shimPhaseA1 -= twoPi;
-                const s1 = Math.sin(v.shimPhaseA1 + 0.28 * v.shimPrevA1); v.shimPrevA1 = s1;
+                const s1 = Math.sin(v.shimPhaseA1 + 0.26 * v.shimPrevA1); v.shimPrevA1 = s1;
 
                 v.shimPhaseA2 += twoPi * (v.fA * v.r3Mult) * invSr; if (v.shimPhaseA2 >= twoPi) v.shimPhaseA2 -= twoPi;
-                const s2 = Math.sin(v.shimPhaseA2 + 0.30 * v.shimPrevA2); v.shimPrevA2 = s2;
+                const s2 = Math.sin(v.shimPhaseA2 + 0.28 * v.shimPrevA2); v.shimPrevA2 = s2;
 
-                const exc = this.stepBiquad(v.noiseLpf, this.stepBiquad(v.noiseHpf, pNoise * 0.16)) + (s1 + s2) * 0.09;
-                const modes = this.stepResonz(v.sealRes[0], exc) * 2.00 +
-                              this.stepResonz(v.sealRes[1], exc) * 1.35 +
-                              this.stepResonz(v.sealRes[2], exc) * 1.60 +
-                              this.stepResonz(v.sealRes[3], exc) * 1.10;
-                let sig = this.stepBiquad(v.apLpf, this.stepBiquad(v.outHpf1, Math.tanh(modes * 1.26))) * env;
+                const exc = this.stepBiquad(v.noiseLpf, this.stepBiquad(v.noiseHpf, pNoise * 0.16)) + (s1 + s2) * 0.088;
+                const modes = (
+                  this.stepResonz(v.sealRes[0], exc) * 2.00 +
+                  this.stepResonz(v.sealRes[1], exc) * 1.35 +
+                  this.stepResonz(v.sealRes[2], exc) * 1.60 +
+                  this.stepResonz(v.sealRes[3], exc) * 1.10
+                ) * 1.24;
+                let sig = this.stepBiquad(v.apLpf, this.stepBiquad(v.outHpf1, this.softSat(modes, 0.68))) * 1.22 * env;
                 sig = this.stepDC(v.dc, sig) * v.level;
                 const pAng = (v.panStart + 1.0) * (Math.PI * 0.25);
                 sealBusL += sig * Math.cos(pAng); sealBusR += sig * Math.sin(pAng);
               }
             }
 
-            // 4. Spatial Conditioning, Chamber Diffusion & Hadamard 2x2 Cavern FDN
-            const upL = upperBusL * this.upperGain, upR = upperBusR * this.upperGain;
-            const loL = lowerBusL * this.lowerGain, loR = lowerBusR * this.lowerGain;
-            const soL = solBusL * this.solitonGain, soR = solBusR * this.solitonGain;
-            const seL = sealBusL * this.solitonGain, seR = sealBusR * this.solitonGain;
+            // 4. Independent Lookahead Register Levelers & Isolated Transient Ceilings
+            const upRawL = upperBusL * this.upperGain, upRawR = upperBusR * this.upperGain;
+            const loRawL = this.stepBiquad(this.loBusHpfL, lowerBusL * this.lowerGain);
+            const loRawR = this.stepBiquad(this.loBusHpfR, lowerBusR * this.lowerGain);
 
-            const solDryScale = 0.48 - this.cavernGain * 0.10;
-            const solChamSend = 0.35 - this.cavernGain * 0.06;
+            const upCtl  = Math.max(Math.abs(upRawL), Math.abs(upRawR));
+            const loScL  = this.stepBiquad(this.loScHpfL, loRawL);
+            const loScR  = this.stepBiquad(this.loScHpfR, loRawR);
+            const loCtl  = Math.max(Math.abs(loScL), Math.abs(loScR)) * 0.72 + Math.max(Math.abs(loRawL), Math.abs(loRawR)) * 0.32;
+
+            this.stepCompander(this.upComp, upRawL, upRawR, upCtl);
+            this.stepTrueLimiter(this.upLim, this.upComp.outL, this.upComp.outR);
+            const upL = this.upLim.outL, upR = this.upLim.outR;
+
+            this.stepCompander(this.loComp, loRawL, loRawR, loCtl);
+            this.stepTrueLimiter(this.loLim, this.loComp.outL, this.loComp.outR);
+            const loL = this.loLim.outL, loR = this.loLim.outR;
+
+            const soRawL = solBusL * this.solitonGain, soRawR = solBusR * this.solitonGain;
+            const seRawL = sealBusL * this.solitonGain, seRawR = sealBusR * this.solitonGain;
+            const trCtl  = Math.max(Math.abs(soRawL + seRawL), Math.abs(soRawR + seRawR));
+
+            this.stepCompander(this.soComp, soRawL, soRawR, trCtl);
+            this.stepTrueLimiter(this.soLim, this.soComp.outL, this.soComp.outR);
+            const soL = this.soLim.outL, soR = this.soLim.outR;
+
+            this.stepCompander(this.seComp, seRawL, seRawR, trCtl);
+            this.stepTrueLimiter(this.seLim, this.seComp.outL, this.seComp.outR);
+            const seL = this.seLim.outL, seR = this.seLim.outR;
+
+            // 5. Spatial Conditioning, Chamber Diffusion & Strictly Passive Hadamard 2x2 Cavern FDN
+            const solDryScale = 0.50 - this.cavernGain * 0.10;
+            const solChamSend = 0.36 - this.cavernGain * 0.06;
             const solCavSend  = 0.56 / (1.0 + this.cavernGain * 0.75);
 
-            const dryL = (upL + loL + soL * solDryScale + seL * 0.45) * 0.72;
-            const dryR = (upR + loR + soR * solDryScale + seR * 0.45) * 0.72;
+            const dryL = (upL + loL + soL * solDryScale + seL * 0.48) * 0.98;
+            const dryR = (upR + loR + soR * solDryScale + seR * 0.48) * 0.98;
 
-            const lo160L = this.stepBiquad(this.lowerSendHpf160L, loL);
-            const lo160R = this.stepBiquad(this.lowerSendHpf160R, loR);
-            const lo190L = this.stepBiquad(this.lowerSendHpf190L, loL);
-            const lo190R = this.stepBiquad(this.lowerSendHpf190R, loR);
+            const lo145L = this.stepBiquad(this.lowerSendHpf145L, loL);
+            const lo145R = this.stepBiquad(this.lowerSendHpf145R, loR);
+            const lo175L = this.stepBiquad(this.lowerSendHpf175L, loL);
+            const lo175R = this.stepBiquad(this.lowerSendHpf175R, loR);
 
-            let chL = this.stepDelay(this.chamPreL, upL * 0.24 + lo160L * 0.14 + soL * solChamSend + seL * 0.36, this.chamPreSamps);
-            let chR = this.stepDelay(this.chamPreR, upR * 0.24 + lo160R * 0.14 + soR * solChamSend + seR * 0.36, this.chamPreSamps);
+            let chL = this.stepDelay(this.chamPreL, upL * 0.24 + lo145L * 0.22 + soL * solChamSend + seL * 0.36, this.chamPreSamps);
+            let chR = this.stepDelay(this.chamPreR, upR * 0.24 + lo145R * 0.22 + soR * solChamSend + seR * 0.36, this.chamPreSamps);
             chL = this.stepBiquad(this.chamHpfL, this.stepBiquad(this.chamLpfL, chL));
             chR = this.stepBiquad(this.chamHpfR, this.stepBiquad(this.chamLpfR, chR));
             for (let k = 0; k < 4; k++) {
               chL = this.stepAllpass(this.chamApL[k], chL);
               chR = this.stepAllpass(this.chamApR[k], chR);
             }
-            chL = this.stepBiquad(this.chamOutLpfL, chL) * 0.28;
-            chR = this.stepBiquad(this.chamOutLpfR, chR) * 0.28;
+            chL = this.stepBiquad(this.chamOutLpfL, chL) * 0.33;
+            chR = this.stepBiquad(this.chamOutLpfR, chR) * 0.33;
 
-            let cvPreL = this.stepBiquad(this.cavInHpfL, this.stepBiquad(this.cavInLpfL, upL * 0.40 + lo190L * 0.22 + soL * solCavSend + seL * 0.72));
-            let cvPreR = this.stepBiquad(this.cavInHpfR, this.stepBiquad(this.cavInLpfR, upR * 0.40 + lo190R * 0.22 + soR * solCavSend + seR * 0.72));
+            let cvPreL = this.stepBiquad(this.cavInHpfL, this.stepBiquad(this.cavInLpfL, upL * 0.40 + lo175L * 0.30 + soL * solCavSend + seL * 0.65));
+            let cvPreR = this.stepBiquad(this.cavInHpfR, this.stepBiquad(this.cavInLpfR, upR * 0.40 + lo175R * 0.30 + soR * solCavSend + seR * 0.65));
             cvPreL = this.stepDelay(this.cavPreL, cvPreL, this.cavPreSamps);
             cvPreR = this.stepDelay(this.cavPreR, cvPreR, this.cavPreSamps);
             for (let k = 0; k < 3; k++) {
@@ -1818,7 +2094,7 @@
               cvPreR = this.stepAllpass(this.cavApR[k], cvPreR);
             }
 
-            const fbAmt = Math.min(0.91, 0.84 + this.cryo * 0.06);
+            const fbAmt = Math.min(0.87, 0.82 + this.cryo * 0.05);
             this.tankBufL[this.tankIdx] = cvPreL + this.fbL * fbAmt;
             this.tankBufR[this.tankIdx] = cvPreR + this.fbR * fbAmt;
 
@@ -1840,29 +2116,34 @@
 
             const rotL = (tOutL + tOutR) * 0.70710678;
             const rotR = (tOutL - tOutR) * 0.70710678;
-            let wetL = Math.tanh(this.stepDC(this.cavDcL, this.stepBiquad(this.cavTankLpfL, this.stepBiquad(this.cavTankHpfL, rotL))) * 1.12);
-            let wetR = Math.tanh(this.stepDC(this.cavDcR, this.stepBiquad(this.cavTankLpfR, this.stepBiquad(this.cavTankHpfR, rotR))) * 1.12);
+            const wetL = this.softSat(this.stepDC(this.cavDcL, this.stepBiquad(this.cavTankLpfL, this.stepBiquad(this.cavTankHpfL, rotL))), 0.55);
+            const wetR = this.softSat(this.stepDC(this.cavDcR, this.stepBiquad(this.cavTankLpfR, this.stepBiquad(this.cavTankHpfR, rotR))), 0.55);
             this.fbL = Number.isFinite(wetL) ? wetL : 0.0;
             this.fbR = Number.isFinite(wetR) ? wetR : 0.0;
 
-            const cavOutGain = this.cavernGain * 1.30;
+            const cavOutGain = this.cavernGain * 1.38;
             const cavL = this.fbL * cavOutGain, cavR = this.fbR * cavOutGain;
 
-            let mL = this.stepBiquad(this.mastHpfL, (dryL + chL + cavL) * 0.84);
-            let mR = this.stepBiquad(this.mastHpfR, (dryR + chR + cavR) * 0.84);
+            // 6. Cone-Safe 34 Hz Subsonic Filter + High-Threshold K-Weighted Glue + -1.1 dBTP True-Lookahead Ceiling
+            const mixL = this.stepDC(this.mastDcL, this.stepBiquad(this.mastHpf34L, this.stepBiquad(this.mastHpf28L, (dryL + chL + cavL) * 1.26)));
+            const mixR = this.stepDC(this.mastDcR, this.stepBiquad(this.mastHpf34R, this.stepBiquad(this.mastHpf28R, (dryR + chR + cavR) * 1.26)));
+            const mixScL = this.stepBiquad(this.mixScHpfL, mixL);
+            const mixScR = this.stepBiquad(this.mixScHpfR, mixR);
+            const mixCtl = Math.max(Math.abs(mixScL), Math.abs(mixScR)) * 0.78 + Math.max(Math.abs(mixL), Math.abs(mixR)) * 0.28;
 
-            const peak = Math.max(Math.abs(mL), Math.abs(mR));
-            const targetLim = peak > 0.92 ? (0.92 / peak) : 1.0;
-            this.limGain += (targetLim - this.limGain) * (targetLim < this.limGain ? limAtt : limRel);
-            mL *= this.limGain; mR *= this.limGain;
+            this.stepCompander(this.mastComp, mixL, mixR, mixCtl);
+            this.stepTrueLimiter(this.mastLim, this.mastComp.outL, this.mastComp.outR);
 
-            outL[s] = Number.isFinite(mL) ? mL : 0.0;
-            outR[s] = Number.isFinite(mR) ? mR : 0.0;
+            const mL = this.mastLim.outL;
+            const mR = this.mastLim.outR;
 
-            const mono   = (outL[s] + outR[s]) * 0.5;
+            outL[s] = Number.isFinite(mL) ? Math.max(-0.98, Math.min(0.98, mL)) : 0.0;
+            outR[s] = Number.isFinite(mR) ? Math.max(-0.98, Math.min(0.98, mR)) : 0.0;
+
+            const mono   = (outL[s] + outR[s]) * 0.25;
             const subAbs = Math.abs(this.stepBiquad(this.rmsSubLpf, mono));
             const midAbs = Math.abs(this.stepResonz(this.rmsMidRes, mono));
-            const cavAbs = (Math.abs(cavL) + Math.abs(cavR)) * 0.5;
+            const cavAbs = (Math.abs(cavL) + Math.abs(cavR)) * 0.28;
 
             this.subEnv += (subAbs - this.subEnv) * (subAbs > this.subEnv ? rmsAtt : rmsRel);
             this.midEnv += (midAbs - this.midEnv) * (midAbs > this.midEnv ? rmsAtt : rmsRel);
@@ -1888,7 +2169,7 @@
           return true;
         }
       }
-      registerProcessor('ergospheric-wavefield-v2', ErgosphericWavefieldProcessor);
+      registerProcessor('ergospheric-wavefield-v3', ErgosphericWavefieldProcessor);
     `;
 
     const audioEngine = {
@@ -1962,6 +2243,7 @@
 
       audioEngine.node.port.postMessage({ type: 'sync', count: cnt, nodes: nb, meta: mb });
     }
+    syncAudioImmediate = pushAudioSyncNow;
 
     // Wire Audio Triggers Declared in Chunk 1
     playSolitonAudio = function (nA, nB, durSec, isPhantom, nActive) {
@@ -2020,7 +2302,7 @@
             await ctx.audioWorklet.addModule(dataUrl);
           }
 
-          const node = new AudioWorkletNode(ctx, 'ergospheric-wavefield-v2', {
+          const node = new AudioWorkletNode(ctx, 'ergospheric-wavefield-v3', {
             numberOfInputs: 0,
             numberOfOutputs: 1,
             outputChannelCount: [2]
@@ -3863,158 +4145,203 @@ uniform float u_bPhi;
 uniform float u_palR;
 uniform float u_palB;
 uniform float u_normGain;
+uniform float u_seamCut;
+uniform float u_seamMer;
+uniform float u_gaugeCurl;
+uniform float u_midShim;
 uniform vec4  u_kin[16]; // (gx, gy, phi, spin)
 uniform vec4  u_dyn[16]; // (tempVis, vis, pol, ratio)
+uniform vec4  u_hor[16]; // (epsMass, valve, satPhase, chi)
 
 out vec4 fragColor;
 
 void main() {
   float aspect    = u_resolution.x / max(1.0, u_resolution.y);
-  float baseScale = max(1.68, 2.68 / aspect) / max(0.5, u_zoom);
+  float baseScale = max(1.68, 2.68 / aspect) / max(0.32, u_zoom);
   vec2  uv        = (gl_FragCoord.xy - 0.5 * u_resolution) / max(1.0, u_resolution.y);
   float rawX      = uv.x * baseScale;
   float rawY      = uv.y * baseScale;
 
-  float px  = rawX + sin(rawY * u_wk + u_bPhi) * u_braid;
-  float pyS = (rawY + cos(rawX * u_wk - u_bPhi) * u_braid) * u_pyScale;
+  float rCent = sqrt(rawX * rawX + rawY * rawY + 0.04);
+  float cAng  = (u_gaugeCurl * 0.16) / (1.0 + rCent * 0.85);
+  float cCos  = cos(cAng);
+  float cSin  = sin(cAng);
+  float curX  = rawX * cCos - rawY * cSin;
+  float curY  = rawX * cSin + rawY * cCos;
+  float px    = curX + sin(curY * u_wk + u_bPhi) * u_braid;
+  float py    = curY + cos(curX * u_wk - u_bPhi) * u_braid;
 
-  float totSh = 1.0;
-  vec3  cLin  = vec3(0.0);
+  float eqAmt     = abs(u_seamCut);
+  float eqTrench  = 1.0;
+  float eqCaustic = 0.0;
+  if (eqAmt > 0.002) {
+    float sDist = py;
+    if (u_seamCut < 0.0) { sDist = sqrt(px * px + py * py) - 0.31; }
+    float sArg  = sDist * 14.0;
+    float sSig  = sArg / sqrt(1.0 + sArg * sArg);
+    px          = px + (eqAmt * 0.075) * sSig;
+    float s2    = sDist * sDist;
+    eqTrench    = 1.0 - eqAmt * 0.50 * exp(-s2 * 95.0);
+    eqCaustic   = eqAmt * exp(-s2 * 360.0);
+  }
 
+  float merPhase   = 0.0;
+  float merTrench  = 1.0;
+  float merCaustic = 0.0;
+  if (u_seamMer > 0.002) {
+    float mArg = px * 15.0;
+    float mSig = mArg / sqrt(1.0 + mArg * mArg);
+    py         = py - (u_seamMer * 0.055) * mSig;
+    merPhase   = (u_seamMer * 0.785398) * mSig;
+    float m2   = px * px;
+    merTrench  = 1.0 - u_seamMer * 0.48 * exp(-m2 * 115.0);
+    merCaustic = u_seamMer * exp(-m2 * 420.0);
+  }
+
+  float seamTrench = eqTrench * merTrench;
+  float kBase      = u_wk * 4.8 * (1.0 + 0.06 * u_midShim);
+  float totSh      = 1.0;
+  float lumCool    = 0.0;
+  float lumWarm    = 0.0;
+  float hotAcc     = 0.0;
+  float sumField   = 0.0;
+  float difField   = 0.0;
+  vec3  valveGlow  = vec3(0.0);
+
+  for (int i = 0; i < 16; ++i) {
+    if (i >= u_nSlots) break;
+    vec4  kin    = u_kin[i];
+    vec4  dyn    = u_dyn[i];
+    vec4  hor    = u_hor[i];
+    float eps    = hor.x;
+    float ratClp = clamp(dyn.w, 0.25, 16.0);
+    float kRat   = clamp(sqrt(sqrt(ratClp)), 0.70, 1.88);
+    float dxi    = px - kin.x;
+    float dyi    = py - kin.y;
+    float rSq    = dxi * dxi + dyi * dyi;
+    float invPot = 1.0 / (rSq * rSq + eps);
+    totSh       *= (1.0 - dyn.y * (eps * invPot));
+
+    if (abs(hor.y) > 0.01) {
+      float qRot  = dxi * cos(kin.z) + dyi * sin(kin.z);
+      float azim  = 0.54 + 0.46 * ((2.0 * qRot * qRot) / (rSq + 0.0001));
+      float dRing = rSq - sqrt(eps) * 3.1;
+      float caust = (abs(hor.y) * dyn.y * 0.00014 * azim) / (dRing * dRing + 0.00016);
+      vec3  vCol  = hor.y > 0.0 ? vec3(1.65, 1.05, 0.22) : vec3(1.25, 0.36, 1.55);
+      valveGlow  += caust * vCol;
+    }
+
+    float satTerm = 0.0;
+    if (hor.z > -5.0) {
+      float rOrb   = 2.45 * sqrt(sqrt(eps));
+      float sdx    = dxi - rOrb * cos(hor.z);
+      float sdy    = dyi - rOrb * sin(hor.z);
+      float srSq   = sdx * sdx + sdy * sdy;
+      float epsSat = 0.0000016;
+      float invSat = 1.0 / (srSq * srSq + epsSat);
+      totSh       *= (1.0 - dyn.y * (epsSat * invSat));
+      if (u_regime == 0) {
+        float sAng   = srSq * (kin.w * 2.2) + hor.z * 2.0;
+        float sRot   = sdx * cos(sAng) + sdy * sin(sAng);
+        float satLum = ((sRot * sRot + 0.00035) * invSat) * (0.28 * dyn.x);
+        valveGlow   += (satLum * 0.016 * u_normGain) * vec3(0.45, 1.35, 1.45);
+      } else if (u_regime == 1) {
+        satTerm = (cos(srSq * u_wk * 7.5 - hor.z * 3.0) * 0.32 * dyn.x) / (srSq + 0.022);
+      } else {
+        float sMet = u_regime == 3 ? sqrt(srSq + 0.0002) : srSq;
+        float sAng = sMet * (kin.w * 2.2) + hor.z * 2.0;
+        satTerm    = ((sdx * cos(sAng) + sdy * sin(sAng)) * (0.34 * dyn.x)) / (srSq + 0.021);
+      }
+    }
+
+    if (u_regime == 0) {
+      float octTint = clamp(log2(ratClp) * 0.14, -0.28, 0.42);
+      float ang     = rSq * (kin.w * (0.86 + 0.14 * kRat)) + kin.z + merPhase;
+      float uRot    = dxi * cos(ang) + dyi * sin(ang);
+      float mBoost  = sqrt(eps / 0.000028);
+      float lum     = ((uRot * uRot + 0.0014) * invPot) * dyn.x * (0.35 + 0.65 * mBoost);
+      float chiWarm = 0.5 * (1.0 - clamp(hor.w, -1.0, 1.0));
+      float chill   = 1.0 - clamp(abs(hor.w), 0.35, 1.0);
+      lumCool      += lum * (1.0 - 0.52 * chiWarm + 0.45 * chill) * (1.0 + 0.35 * max(octTint, 0.0));
+      lumWarm      += lum * (0.62 * chiWarm + 0.24 * max(-octTint, 0.0));
+      hotAcc       += lum * dyn.x * (1.0 + 0.20 * u_midShim);
+    } else if (u_regime == 1) {
+      float waveArg = (rSq * (kBase * kRat) - (rSq * 0.20) * kin.w) - kin.z + merPhase;
+      float psi     = (cos(waveArg) * dyn.x) / (rSq + 0.044) + satTerm;
+      sumField     += psi;
+      difField     += psi * dyn.z;
+      hotAcc       += (invPot * (eps / 0.000028)) * dyn.x * dyn.x;
+    } else if (u_regime == 2) {
+      float ang = (rSq * 1.35 * (0.85 + 0.15 * min(kRat, 1.75))) * kin.w + kin.z + merPhase;
+      float dip = ((dxi * cos(ang) + dyi * sin(ang)) * dyn.x) / (rSq + 0.036) + satTerm;
+      sumField += dip;
+      difField += dip * dyn.z;
+      hotAcc   += (invPot * (eps / 0.000028)) * dyn.x * dyn.x * (1.0 + 0.18 * u_midShim);
+    } else {
+      float rSqSafe = rSq + 0.0004;
+      float ang     = sqrt(rSqSafe) * (kin.w * (0.85 + 0.15 * min(kRat, 1.65))) + kin.z + merPhase;
+      float dip     = ((dxi * cos(ang) + dyi * sin(ang)) * dyn.x) / (rSqSafe + 0.042) + satTerm;
+      sumField     += dip;
+      difField     += dip * dyn.z;
+      hotAcc       += (invPot * (eps / 0.000028)) * dyn.x * dyn.x * (1.0 + 0.18 * u_midShim);
+    }
+  }
+
+  vec3 cLin = vec3(0.0);
   if (u_regime == 0) {
-    float lumSum = 0.0;
-    float hotSum = 0.0;
-    for (int i = 0; i < 16; ++i) {
-      if (i >= u_nSlots) break;
-      vec4  kin    = u_kin[i];
-      vec4  dyn    = u_dyn[i];
-      float dxi    = px - kin.x;
-      float dyi    = pyS - kin.y;
-      float rSq    = dxi * dxi + dyi * dyi;
-      float r4     = rSq * rSq;
-      float invPot = 1.0 / (r4 + 0.000028);
-      float ang    = rSq * kin.w + kin.z;
-      float uRot   = dxi * cos(ang) + dyi * sin(ang);
-      float lum    = ((uRot * uRot + 0.0014) * invPot) * dyn.x;
-      lumSum += lum;
-      hotSum += lum * dyn.x;
-      totSh  *= (1.0 - dyn.y * (0.000028 * invPot));
-    }
-    float wxy  = cos(px * u_wk) * cos(pyS * u_wk);
-    float web  = (wxy * wxy) * u_wg;
-    float cool = lumSum * 0.013 * u_normGain + web;
-    float hot  = hotSum * 0.019 * u_normGain;
-
-    cLin = totSh * vec3(
-      cool * u_palR + hot * 1.55,
-      cool * 0.86   + hot * 0.64,
-      cool * u_palB + hot * 0.20
+    float wxy  = cos(px * u_wk) * cos((py * u_pyScale) * u_wk);
+    float web  = (wxy * wxy) * u_wg * seamTrench;
+    float cool = lumCool * 0.013 * u_normGain * seamTrench + web;
+    float warm = lumWarm * 0.015 * u_normGain * seamTrench;
+    float hot  = hotAcc  * 0.019 * u_normGain;
+    cLin = vec3(
+      cool * u_palR + warm * 1.42 + hot * 1.55,
+      cool * 0.86   + warm * 0.50 + hot * 0.64,
+      cool * u_palB + warm * 0.80 + hot * 0.20
     );
-
   } else if (u_regime == 1) {
-    float k48     = u_wk * 4.8;
-    float sumPsi  = 0.0;
-    float difPsi  = 0.0;
-    float hotRims = 0.0;
-    for (int i = 0; i < 16; ++i) {
-      if (i >= u_nSlots) break;
-      vec4  kin     = u_kin[i];
-      vec4  dyn     = u_dyn[i];
-      float dxi     = px - kin.x;
-      float dyi     = pyS - kin.y;
-      float rSq     = dxi * dxi + dyi * dyi;
-      float r4      = rSq * rSq;
-      float invPot  = 1.0 / (r4 + 0.000028);
-      float waveArg = (rSq * k48 - (rSq * 0.20) * kin.w) - kin.z;
-      float psi     = (cos(waveArg) * dyn.x) / (rSq + 0.044);
-      sumPsi  += psi;
-      difPsi  += psi * dyn.z;
-      hotRims += (invPot * dyn.x) * dyn.x;
-      totSh   *= (1.0 - dyn.y * (0.000028 * invPot));
-    }
-    float pScale    = 0.14 * sqrt(u_normGain);
-    float psiTot    = sumPsi * pScale;
-    float psiDelta  = difPsi * pScale;
+    float pScale    = 0.14 * sqrt(u_normGain) * seamTrench;
+    float psiTot    = sumField * pScale;
+    float psiDelta  = difField * pScale;
     float cymatic   = (psiTot * psiTot) * (0.48 + u_wg);
-    float crossMode = (psiDelta * psiDelta) * 0.25;
-    float hr        = hotRims * 0.000038 * u_normGain;
-
-    cLin = totSh * vec3(
-      (cymatic * 1.6) * u_palR + crossMode * 0.28 + hr * 1.55,
-      cymatic * 0.86           + crossMode * 0.62 + hr * 0.66,
-      cymatic * u_palB         + crossMode * 1.25 + hr * 0.18
+    float crossMode = (psiDelta * psiDelta) * (0.27 + 0.14 * u_midShim);
+    float hr        = hotAcc * 0.000038 * u_normGain;
+    cLin = vec3(
+      (cymatic * 1.6) * u_palR + crossMode * 0.38 + hr * 1.55,
+      cymatic * 0.86           + crossMode * 0.60 + hr * 0.66,
+      cymatic * u_palB         + crossMode * 1.26 + hr * 0.18
     );
-
   } else if (u_regime == 2) {
-    float sumF   = 0.0;
-    float difF   = 0.0;
-    float hotCor = 0.0;
-    for (int i = 0; i < 16; ++i) {
-      if (i >= u_nSlots) break;
-      vec4  kin    = u_kin[i];
-      vec4  dyn    = u_dyn[i];
-      float dxi    = px - kin.x;
-      float dyi    = pyS - kin.y;
-      float rSq    = dxi * dxi + dyi * dyi;
-      float r4     = rSq * rSq;
-      float invPot = 1.0 / (r4 + 0.000028);
-      float ang    = (rSq * 1.35) * kin.w + kin.z;
-      float dip    = ((dxi * cos(ang) + dyi * sin(ang)) * dyn.x) / (rSq + 0.036);
-      sumF   += dip;
-      difF   += dip * dyn.z;
-      hotCor += (invPot * dyn.x) * dyn.x;
-      totSh  *= (1.0 - dyn.y * (0.000028 * invPot));
-    }
-    float fScale     = 0.58 * sqrt(u_normGain);
-    float sF         = sumF * fScale;
-    float dF         = difF * fScale;
+    float fScale     = 0.58 * sqrt(u_normGain) * seamTrench;
+    float sF         = sumField * fScale;
+    float dF         = difField * fScale;
     float bridgeFlux = (sF * sF) * (0.46 + u_wg);
     float shearFlux  = (dF * dF) * (0.54 + 0.80 * u_wg);
-    float hc         = hotCor * 0.000040 * u_normGain;
-
-    cLin = totSh * vec3(
+    float hc         = hotAcc * 0.000040 * u_normGain;
+    cLin = vec3(
       bridgeFlux * 0.24            + (shearFlux * 3.8) * u_palR + hc * 1.55,
       bridgeFlux * 0.80            + shearFlux * 0.28           + hc * 0.58,
       (bridgeFlux * 1.28) * u_palB + shearFlux * 1.22           + hc * 0.24
     );
-
   } else {
-    float sumF   = 0.0;
-    float difF   = 0.0;
-    float hotCor = 0.0;
-    for (int i = 0; i < 16; ++i) {
-      if (i >= u_nSlots) break;
-      vec4  kin     = u_kin[i];
-      vec4  dyn     = u_dyn[i];
-      float dxi     = px - kin.x;
-      float dyi     = pyS - kin.y;
-      float rSqRaw  = dxi * dxi + dyi * dyi;
-      float rSqSafe = rSqRaw + 0.0004;
-      float r       = sqrt(rSqSafe);
-      float r4      = rSqRaw * rSqRaw;
-      float invPot  = 1.0 / (r4 + 0.000028);
-      float ang     = r * kin.w + kin.z;
-      float dip     = ((dxi * cos(ang) + dyi * sin(ang)) * dyn.x) / (rSqSafe + 0.042);
-      sumF   += dip;
-      difF   += dip * dyn.z;
-      hotCor += (invPot * dyn.x) * dyn.x;
-      totSh  *= (1.0 - dyn.y * (0.000028 * invPot));
-    }
-    float rScale     = sqrt(u_normGain);
-    float sF         = sumF * rScale;
-    float dF         = difF * rScale;
+    float rScale     = sqrt(u_normGain) * seamTrench;
+    float sF         = sumField * rScale;
+    float dF         = difField * rScale;
     float bridgeFlux = (sF * sF) * (0.144 + 0.314 * u_wg);
     float shearFlux  = (dF * dF) * (0.169 + 0.251 * u_wg);
-    float hc         = hotCor * 0.000038 * u_normGain;
-
-    cLin = totSh * vec3(
+    float hc         = hotAcc * 0.000038 * u_normGain;
+    cLin = vec3(
       bridgeFlux * 0.24            + (shearFlux * 3.8) * u_palR + hc * 1.55,
       bridgeFlux * 0.80            + shearFlux * 0.28           + hc * 0.58,
       (bridgeFlux * 1.28) * u_palB + shearFlux * 1.22           + hc * 0.24
     );
   }
 
-  cLin = max(vec3(0.0), cLin);
+  cLin += valveGlow;
+  cLin += (eqCaustic  * 0.42) * vec3(1.55, 0.62, 0.12);
+  cLin += (merCaustic * 0.36) * vec3(0.14, 0.82, 1.45);
+  cLin  = max(vec3(0.0), totSh * cLin);
+
   fragColor = vec4(cLin / (vec3(1.0) + cLin), 1.0);
 }`;
 
@@ -4043,10 +4370,12 @@ void main() {
         glVao = gl.createVertexArray();
         [
           'u_resolution', 'u_regime', 'u_nSlots', 'u_zoom', 'u_pyScale',
-          'u_wk', 'u_wg', 'u_braid', 'u_bPhi', 'u_palR', 'u_palB', 'u_normGain'
+          'u_wk', 'u_wg', 'u_braid', 'u_bPhi', 'u_palR', 'u_palB', 'u_normGain',
+          'u_seamCut', 'u_seamMer', 'u_gaugeCurl', 'u_midShim'
         ].forEach(nm => { glLocs[nm] = gl.getUniformLocation(glProg, nm); });
         glLocs.u_kin = gl.getUniformLocation(glProg, 'u_kin[0]');
         glLocs.u_dyn = gl.getUniformLocation(glProg, 'u_dyn[0]');
+        glLocs.u_hor = gl.getUniformLocation(glProg, 'u_hor[0]');
       } catch (err) {
         console.error('WebGL2 shader compile error:', err);
         if (logTelemetryEvent) logTelemetryEvent('Shader Compilation Error', '#ef4444', err.message);
@@ -4064,10 +4393,14 @@ void main() {
       palSmooth:   0.0,
       zoomSmooth:  1.0,
       isoSmooth:   0.0,
+      eqSmooth:    0.0,
+      merSmooth:   0.0,
+      curlSmooth:  0.0,
       prevNodes:   [],
       dyingNodes:  [],
       kinBuf:      new Float32Array(16 * 4),
-      dynBuf:      new Float32Array(16 * 4)
+      dynBuf:      new Float32Array(16 * 4),
+      horBuf:      new Float32Array(16 * 4)
     };
 
     function stepAndRenderWebGL2(dt) {
@@ -4080,20 +4413,27 @@ void main() {
         glCanvas.width = dispW; glCanvas.height = dispH;
       }
 
-      const liveNodes  = lattice.nodes;
-      const nLive      = clamp(liveNodes.length, 1, 16);
-      const coup       = state.coupling;
-      const tors       = state.torsion;
-      const activeReg  = clamp(state.activeRegime | 0, 0, 3);
-      const isRetarded = (activeReg === 3);
-      const rewiredOn  = lattice.rewired;
-      const cryoOn     = lattice.adiabaticTimer > 0.0 || lattice.fdnFlushTimer > 0.0;
-      const overclockOn= lattice.overclockTimer > 0.0;
-      const dilOn      = lattice.dilationTimer > 0.0;
-      const newtOn     = lattice.newtonTimer > 0.0;
-      const firewallOn = lattice.firewallTimer > 0.0 || lattice.meridionalTimer > 0.0;
-      const berryOn    = lattice.berryFluxActive;
-      const glbRepel   = lattice.globalRepelTimer > 0.0;
+      const liveNodes   = lattice.nodes;
+      const nLive       = clamp(liveNodes.length, 1, 16);
+      const coup        = state.coupling;
+      const tors        = state.torsion;
+      const activeReg   = clamp(state.activeRegime | 0, 0, 3);
+      const activeTopo  = clamp(state.activeTopology | 0, 0, 3);
+      const topoSpec    = currentTopoSpec();
+      const parityArr   = topoSpec ? topoSpec.paritySign : null;
+      const isRetarded  = (activeReg === 3);
+      const rewiredOn   = lattice.rewired;
+      const graphMode   = lattice.graphTopo || 'native';
+      const dirSign     = lattice.dirReversed ? -1.0 : 1.0;
+      const cryoOn      = lattice.adiabaticTimer > 0.0 || lattice.fdnFlushTimer > 0.0;
+      const overclockOn = lattice.overclockTimer > 0.0;
+      const dilOn       = lattice.dilationTimer > 0.0;
+      const newtOn      = lattice.newtonTimer > 0.0;
+      const eqOn        = lattice.firewallTimer > 0.0;
+      const merOn       = lattice.meridionalTimer > 0.0;
+      const firewallOn  = eqOn || merOn;
+      const berryOn     = lattice.berryFluxActive;
+      const glbRepel    = lattice.globalRepelTimer > 0.0;
 
       // 1. Capture popped nodes into `dyingNodes` for smooth ~280 ms horizon evaporation
       const liveSet = new Set(liveNodes);
@@ -4103,7 +4443,11 @@ void main() {
           gpuBridge.dyingNodes.push({
             x: oldNd.x, y: oldNd.y, row: oldNd.row, formRatio: oldNd.formRatio,
             gpuPhi: oldNd.gpuPhi, gpuSpinStat: oldNd.gpuSpinStat,
-            gpuSpinRet: oldNd.gpuSpinRet, gpuTemp: oldNd.gpuTemp, gpuVis: oldNd.gpuVis
+            gpuSpinRet: oldNd.gpuSpinRet, gpuTemp: oldNd.gpuTemp, gpuVis: oldNd.gpuVis,
+            gpuMass: oldNd.gpuMass || 0.000028, gpuValve: oldNd.gpuValve || 0.0,
+            gpuPol: oldNd.gpuPol !== undefined ? oldNd.gpuPol : (oldNd.row === 0 ? 1.0 : -1.0),
+            gpuChi: oldNd.gpuChi !== undefined ? oldNd.gpuChi : (oldNd.chi || 1.0),
+            gpuSat: -10.0
           });
         }
       }
@@ -4116,11 +4460,28 @@ void main() {
         if (gpuBridge.dyingNodes[di].gpuVis < 0.015) gpuBridge.dyingNodes.splice(di, 1);
       }
 
-      // 2. Smooth camera zoom, aspect mix & audio RMS telemetry
-      gpuBridge.zoomSmooth = gpuBridge.zoomSmooth * 0.90 + clamp(state.radarZoomScale, 0.65, 1.35) * 0.10;
+      // 2. Smooth isotropic camera framing, optical zoom, seams, curl & audio RMS telemetry
+      const userZoom = clamp(state.radarUserZoom || 1.0, 0.54, 1.85);
+      const zoomTgt  = clamp(clamp(state.radarZoomScale, 0.65, 1.35) * userZoom, 0.36, 2.45);
+      const eqTgt    = eqOn ? ((activeTopo === 1 && nLive >= 3) ? -1.0 : 1.0) : 0.0;
+      const merTgt   = merOn ? 1.0 : 0.0;
+      const windM    = clamp(lattice.windingM || 0, -4, 4);
+      const windCoh  = clamp(lattice.windingCoh || 0.0, 0.0, 1.0);
+      const curlTgt  = clamp(
+        (berryOn ? 0.72 * dirSign : 0.0) +
+        (graphMode === 'dirCyc' ? 0.58 * dirSign : 0.0) +
+        windM * windCoh * 0.34,
+        -1.65, 1.65
+      );
+
+      gpuBridge.zoomSmooth = gpuBridge.zoomSmooth * 0.88 + zoomTgt * 0.12;
       gpuBridge.isoSmooth  = gpuBridge.isoSmooth  * 0.90 + clamp(state.radarIsoMix, 0.0, 1.0) * 0.10;
+      gpuBridge.eqSmooth   = gpuBridge.eqSmooth   * 0.86 + eqTgt   * 0.14;
+      gpuBridge.merSmooth  = gpuBridge.merSmooth  * 0.86 + merTgt  * 0.14;
+      gpuBridge.curlSmooth = gpuBridge.curlSmooth * 0.92 + curlTgt * 0.08;
+
       const scaleX   = 1.409 * (1.0 - gpuBridge.isoSmooth) + 1.365 * gpuBridge.isoSmooth;
-      const scaleY   = 1.449 * (1.0 - gpuBridge.isoSmooth) + 1.365 * gpuBridge.isoSmooth;
+      const scaleY   = 1.294 * (1.0 - gpuBridge.isoSmooth) + 1.365 * gpuBridge.isoSmooth;
       const pyScale  = 1.120 * (1.0 - gpuBridge.isoSmooth) + 1.000 * gpuBridge.isoSmooth;
       const normGain = 8.0 / Math.max(5.0, nLive);
 
@@ -4128,8 +4489,9 @@ void main() {
       const midRaw = Math.min(1.4, lattice.midRms * 2.8);
       const cavRaw = Math.min(1.5, lattice.cavernRms * 2.6);
       gpuBridge.subSmooth = subRaw > gpuBridge.subSmooth ? gpuBridge.subSmooth * 0.35 + subRaw * 0.65 : gpuBridge.subSmooth * 0.86;
-      gpuBridge.midSmooth = gpuBridge.midSmooth * 0.82 + midRaw * 0.18;
+      gpuBridge.midSmooth = gpuBridge.midSmooth * 0.80 + midRaw * 0.20;
       gpuBridge.cavSmooth = gpuBridge.cavSmooth * 0.86 + cavRaw * 0.14;
+      const midShim       = clamp(gpuBridge.midSmooth, 0.0, 1.25);
 
       const metricMul      = (overclockOn ? 1.85 : 1.0) * (dilOn ? 0.42 : 1.0) * (newtOn ? 3.20 : 1.0);
       const csVis          = Math.max(0.08, (0.17 + Math.pow(coup, 1.6) * 3.63) * metricMul);
@@ -4146,7 +4508,7 @@ void main() {
         const md        = nd.mods;
         const dPhi      = wrapPi(nd.phase - nd.gpuPhi);
         const wardBoost = md.amp > 0 ? 1.62 : md.conjMir > 0 ? 1.50 : md.shell > 0 ? 1.40 : md.balShield > 0 ? 1.25 : 1.00;
-        const ratioTilt = md.projection > 0 ? clamp(Math.pow(nd.formRatio / Math.max(0.1, nd.baseRatio), 0.32), 0.72, 1.45) : 1.0;
+        const ratioTilt = clamp(Math.pow(nd.formRatio / Math.max(0.1, nd.baseRatio), 0.30), 0.70, 1.48);
         const spinStat  = -1.0 * nd.chi * (12.5 + nd.effSpin * 22.0 + coup * 5.5) * wardBoost * ratioTilt;
         const isStasis  = md.pinned > 0 || md.sleep > 0 || md.brittle > 0;
         const omegaI    = isStasis ? 0.0 : nd.chi * (0.9 + nd.effSpin * 3.8) * (overclockOn ? 1.85 : 1.0);
@@ -4154,21 +4516,52 @@ void main() {
         const cloakSc   = md.cloak > 0 ? 0.34 : 1.0;
         const sleepSc   = md.sleep > 0 ? 0.78 : 1.0;
         const modHeat   = (md.amp > 0 ? 0.34 : 0.0) + (md.shell > 0 ? 0.24 : 0.0) +
-                          ((md.impulse > 0 || md.impulseRecv > 0) ? 0.40 : 0.0) +
-                          (md.merger > 0 ? 0.32 : 0.0) + (md.gate > 0 ? 0.18 : 0.0) +
-                          (md.armorBreak > 0 ? 0.22 : 0.0) - (md.iceStorm > 0 ? 0.10 : 0.0);
-        const tempTgt   = clamp((0.42 + nd.energy * 0.68 + modHeat + gpuBridge.subSmooth * 0.07) * nd.weight * cloakSc * sleepSc, 0.08, 1.42);
+                          ((md.impulse > 0 || md.impulseRecv > 0) ? 0.42 : 0.0) +
+                          (md.merger > 0 ? 0.34 : 0.0) + (md.gate > 0 ? 0.20 : 0.0) +
+                          (md.armorBreak > 0 ? 0.22 : 0.0) + (md.srcBeacon > 0 ? 0.20 : 0.0) -
+                          (md.iceStorm > 0 ? 0.10 : 0.0);
+        const tempTgt   = clamp((0.42 + nd.energy * 0.68 + modHeat + gpuBridge.subSmooth * 0.07 + midShim * 0.05) * nd.weight * cloakSc * sleepSc, 0.08, 1.44);
+
+        const mSmooth   = clamp(nd.irrMassSmooth !== undefined ? nd.irrMassSmooth : (nd.irrMass || 0.0), 0.0, 1.0);
+        const mBoost    = md.merger > 0 ? 0.26 : 0.0;
+        const wScale    = clamp(0.42 + 0.58 * (nd.weight !== undefined ? nd.weight : 1.0), 0.38, 1.0);
+        const massTgt   = clamp((0.000013 + Math.pow(Math.min(1.15, mSmooth + mBoost), 1.35) * 0.000062) * (wScale * wScale), 0.000008, 0.000092);
+
+        const valTgt    = md.conjMir > 0   ? -0.96
+                        : md.amp > 0       ?  0.96
+                        : md.shell > 0     ?  0.86
+                        : md.gate > 0      ?  0.72
+                        : md.balShield > 0 ? -0.70
+                        : md.faraday > 0   ?  0.58
+                        : md.impMatch > 0  ? -0.52
+                        : 0.0;
+
+        let geomPol;
+        if (activeTopo === 0) {
+          geomPol = nd.row === 0 ? 1.0 : -1.0;
+        } else if (activeTopo === 1) {
+          geomPol = (nLive >= 3 && i === 0) ? -1.0 : ((parityArr && i < parityArr.length) ? parityArr[i] : 1.0);
+        } else {
+          geomPol = (parityArr && i < parityArr.length) ? parityArr[i] : (nd.row === 0 ? 1.0 : -1.0);
+        }
+        const polTgt = geomPol * (nd.chi || 1.0);
+        const chiTgt = (nd.chi || 1.0) * (isStasis ? 0.35 : 1.0);
 
         nd.gpuVis      = nd.gpuVis + (1.0 - nd.gpuVis) * visRise;
         nd.gpuPhi      = nd.gpuPhi + dPhi * phiAlpha;
         nd.gpuSpinStat = nd.gpuSpinStat * staticSnapSlew + spinStat * (1.0 - staticSnapSlew);
         nd.gpuSpinRet  = nd.gpuSpinRet  * retSlew        + spinRet  * (1.0 - retSlew);
+        nd.gpuMass     = (nd.gpuMass !== undefined ? nd.gpuMass : 0.000028) * 0.86 + massTgt * 0.14;
+        nd.gpuValve    = (nd.gpuValve || 0.0) * 0.82 + valTgt * 0.18;
+        nd.gpuPol      = (nd.gpuPol !== undefined ? nd.gpuPol : polTgt) * 0.84 + polTgt * 0.16;
+        nd.gpuChi      = (nd.gpuChi !== undefined ? nd.gpuChi : chiTgt) * 0.84 + chiTgt * 0.16;
+        nd.gpuSat      = md.satTimer > 0 ? wrapTwoPi(nd.satPhase || 0.0) : -10.0;
         nd.gpuTemp     = tempTgt > nd.gpuTemp
           ? nd.gpuTemp * tempRise + tempTgt * (1.0 - tempRise)
           : nd.gpuTemp * tempFall + tempTgt * (1.0 - tempFall);
       }
 
-      // 4. Global braid, wavenumber & blackbody palette modulation
+      // 4. Global braid, wavenumber & blackbody palette modulation (no discrete soliton rendering)
       let fluxTarget = 0.0;
       for (let i = 0; i < lattice.solitons.length; i++) {
         const s    = lattice.solitons[i];
@@ -4195,8 +4588,9 @@ void main() {
 
       const wkTarget = clamp(
         5.067 + tors * 1.45 + (rewiredOn ? 1.65 : 0.0) +
-        (overclockOn ? 1.15 : 0.0) + (glbRepel ? 1.25 : 0.0) + opPulse * 0.75,
-        2.8, 9.4
+        (overclockOn ? 1.15 : 0.0) + (glbRepel ? 1.25 : 0.0) +
+        midShim * 0.28 + opPulse * 0.75,
+        2.8, 9.6
       );
 
       let palTarget = 0.0;
@@ -4220,12 +4614,11 @@ void main() {
 
       // 5. Pack live + evaporating horizon slots into zero-alloc Float32Arrays
       const slotCount = Math.min(16, nLive + gpuBridge.dyingNodes.length);
-      const kinB = gpuBridge.kinBuf, dynB = gpuBridge.dynBuf;
+      const kinB = gpuBridge.kinBuf, dynB = gpuBridge.dynBuf, horB = gpuBridge.horBuf;
       for (let si = 0; si < slotCount; si++) {
         const src = si < nLive ? liveNodes[si] : gpuBridge.dyingNodes[si - nLive];
         const vis = clamp(src.gpuVis, 0.0, 1.0);
         const spv = isRetarded ? src.gpuSpinRet : src.gpuSpinStat;
-        const pol = src.row === 0 ? 1.0 : -1.0;
         const o4  = si * 4;
         kinB[o4 + 0] = src.x * scaleX;
         kinB[o4 + 1] = src.y * scaleY;
@@ -4233,8 +4626,12 @@ void main() {
         kinB[o4 + 3] = spv;
         dynB[o4 + 0] = src.gpuTemp * vis;
         dynB[o4 + 1] = vis;
-        dynB[o4 + 2] = pol;
+        dynB[o4 + 2] = src.gpuPol !== undefined ? src.gpuPol : (src.row === 0 ? 1.0 : -1.0);
         dynB[o4 + 3] = src.formRatio || 1.0;
+        horB[o4 + 0] = src.gpuMass !== undefined ? src.gpuMass : 0.000028;
+        horB[o4 + 1] = src.gpuValve || 0.0;
+        horB[o4 + 2] = src.gpuSat !== undefined ? src.gpuSat : -10.0;
+        horB[o4 + 3] = src.gpuChi !== undefined ? src.gpuChi : 1.0;
       }
 
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
@@ -4253,8 +4650,13 @@ void main() {
       gl.uniform1f(glLocs.u_palR, palR);
       gl.uniform1f(glLocs.u_palB, palB);
       gl.uniform1f(glLocs.u_normGain, normGain);
+      gl.uniform1f(glLocs.u_seamCut, gpuBridge.eqSmooth);
+      gl.uniform1f(glLocs.u_seamMer, gpuBridge.merSmooth);
+      gl.uniform1f(glLocs.u_gaugeCurl, gpuBridge.curlSmooth);
+      gl.uniform1f(glLocs.u_midShim, midShim);
       gl.uniform4fv(glLocs.u_kin, kinB);
       gl.uniform4fv(glLocs.u_dyn, dynB);
+      gl.uniform4fv(glLocs.u_hor, horB);
 
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
@@ -4271,7 +4673,8 @@ void main() {
     function radarProjectXY(w, h, x, y) {
       const mix      = clamp(state.radarIsoMix, 0.0, 1.0);
       const zoomRaw  = clamp(state.radarZoomScale, 0.70, 1.28);
-      const projZoom = 0.94 + ((zoomRaw - 0.70) / 0.58) * 0.22;
+      const userZoom = clamp(state.radarUserZoom || 1.0, 0.54, 1.85);
+      const projZoom = (0.94 + ((zoomRaw - 0.70) / 0.58) * 0.22) * userZoom;
       const iso      = Math.min(w * 0.45, h * 0.84) * projZoom;
       const sx       = (w * 0.54 * projZoom) * (1.0 - mix) + iso * mix;
       const sy       = (h * 0.62 * projZoom) * (1.0 - mix) + iso * mix;
@@ -4323,9 +4726,10 @@ void main() {
       const nodes      = lattice.nodes;
       const nNodes     = nodes.length;
       const cx         = cw * 0.5, cy = ch * 0.5;
-      const iso        = Math.min(cw * 0.45, ch * 0.84);
+      const userZoom   = clamp(state.radarUserZoom || 1.0, 0.54, 1.85);
+      const iso        = Math.min(cw * 0.45, ch * 0.84) * userZoom;
       const densitySc  = clamp(Math.pow(8.0 / Math.max(3, nNodes), 0.56), 0.60, 1.24);
-      const cellR      = Math.min(cw * 0.108, ch * 0.168) * densitySc;
+      const cellR      = Math.min(cw * 0.108, ch * 0.168) * densitySc * userZoom;
       const activeTopo = clamp(state.activeTopology | 0, 0, 3);
       const topoSpec   = currentTopoSpec();
       const cycOrder   = topoSpec.cycleOrder;
@@ -4589,7 +4993,7 @@ void main() {
         rCtx.save();
         rCtx.strokeStyle = hexToRgba(lw.color, (1.0 - lw.age / 1.2) * 0.72);
         rCtx.lineWidth = 2.3;
-        rCtx.beginPath(); rCtx.arc(wPt.x, wPt.y, Math.max(2.0, lw.age * cw * 0.45), 0, TWO_PI); rCtx.stroke();
+        rCtx.beginPath(); rCtx.arc(wPt.x, wPt.y, Math.max(2.0, lw.age * cw * 0.45 * userZoom), 0, TWO_PI); rCtx.stroke();
         rCtx.restore();
       }
 
@@ -5122,18 +5526,165 @@ void main() {
       rCtx.restore();
     }
 
-    // Radar Pointer Interaction (Variable-N Safe)
+    // Radar Pointer & Optical Wheel-Zoom Interaction (Variable-N Safe)
     let radarDragIdx = null, radarDragStartY = 0, radarDragStartSpin = 0.5;
     function pickRadarNode(clientX, clientY) {
       const rect = radarCanvas.getBoundingClientRect();
       const x = clientX - rect.left, y = clientY - rect.top, n = lattice.nodes.length;
+      const userZoom = clamp(state.radarUserZoom || 1.0, 0.54, 1.85);
+      const hitRad   = Math.max(52, rect.width * 0.14) * clamp(userZoom, 0.72, 1.45);
       let bestIdx = -1, bestDist = 1e9;
       for (let i = 0; i < n; i++) {
         const pt = radarProjectXY(rect.width, rect.height, lattice.nodes[i].x, lattice.nodes[i].y);
         const d = Math.hypot(x - pt.x, y - pt.y);
         if (d < bestDist) { bestDist = d; bestIdx = i; }
       }
-      return (bestIdx >= 0 && bestDist < Math.max(52, rect.width * 0.14)) ? bestIdx : -1;
+      return (bestIdx >= 0 && bestDist < hitRad) ? bestIdx : -1;
+    }
+
+    function handleViewportWheelZoom(ev) {
+      if (!ev.deltaY) return;
+      ev.preventDefault();
+      const dir  = ev.deltaY < 0 ? 1.0 : -1.0;
+      const step = ev.shiftKey ? 0.015 : 0.045;
+      const curN = state.radarZoomNorm !== undefined ? state.radarZoomNorm : 0.5;
+      setRadarZoomNorm(curN + dir * step, false);
+    }
+
+    radarCanvas.addEventListener('wheel', handleViewportWheelZoom, { passive: false });
+    if (glCanvas) glCanvas.addEventListener('wheel', handleViewportWheelZoom, { passive: false });
+
+    // Right-Hand DJ Deck Tempo-Style Vertical Optical [ZOOM] Fader (0.55x .. 1.82x)
+    let zoomCanvas = null, zCtx = null, lastZoomW = 0, lastZoomH = 0;
+    function renderRadarZoomStrip() {
+      if (!zoomCanvas || !zCtx || !radarVisible) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+      const w   = zoomCanvas.clientWidth;
+      const h   = zoomCanvas.clientHeight;
+      if (w < 8 || h < 40) return;
+      const pw = Math.floor(w * dpr), ph = Math.floor(h * dpr);
+      if (zoomCanvas.width !== pw || zoomCanvas.height !== ph) {
+        zoomCanvas.width = pw; zoomCanvas.height = ph;
+      }
+      lastZoomW = w; lastZoomH = h;
+
+      const cx     = w * 0.5;
+      const topPad = 34.0, botPad = 32.0;
+      const trackH = Math.max(40.0, h - topPad - botPad);
+      const zeroY  = topPad + trackH * 0.5;
+      const norm   = clamp(state.radarZoomNorm !== undefined ? state.radarZoomNorm : 0.5, 0.0, 1.0);
+      const zVal   = clamp(state.radarUserZoom || 1.0, 0.54, 1.85);
+      const yPos   = topPad + (1.0 - norm) * trackH;
+      const atZero = Math.abs(norm - 0.5) < 0.008;
+      const barCol = norm >= 0.5 ? '#2dd4bf' : '#38bdf8';
+      const capW   = 30.0, capH = 11.0;
+
+      zCtx.save();
+      zCtx.scale(dpr, dpr);
+      zCtx.fillStyle = '#0c1018';
+      zCtx.fillRect(0, 0, w, h);
+
+      zCtx.fillStyle = '#101521';
+      fillRoundedRect(zCtx, 4, 5, w - 8, h - 10, 5);
+      zCtx.strokeStyle = 'rgba(30, 41, 59, 0.85)';
+      zCtx.lineWidth = 1.0;
+      strokeRoundedRect(zCtx, 4, 5, w - 8, h - 10, 5);
+
+      zCtx.font = '700 8.2px "JetBrains Mono", monospace';
+      zCtx.textAlign = 'center'; zCtx.textBaseline = 'middle';
+      zCtx.fillStyle = '#5eead4';
+      zCtx.fillText('ZOOM', cx, 13);
+      zCtx.fillStyle = '#64748b';
+      zCtx.fillText('+', cx, 24);
+      zCtx.fillText('-', cx, topPad + trackH + 8);
+
+      for (let k = 0; k <= 10; k++) {
+        const ty      = topPad + (k / 10.0) * trackH;
+        const isZero  = (k === 5);
+        const isEnd   = (k === 0 || k === 10);
+        const tickIn  = 6.5;
+        const tickOut = isZero ? 17.0 : (isEnd ? 13.5 : 10.5);
+        zCtx.strokeStyle = isZero ? 'rgba(94, 234, 212, 0.90)' : (isEnd ? 'rgba(148, 163, 184, 0.65)' : 'rgba(51, 65, 85, 0.85)');
+        zCtx.lineWidth = isZero ? 1.5 : 1.0;
+        zCtx.beginPath();
+        zCtx.moveTo(cx - tickOut, ty); zCtx.lineTo(cx - tickIn, ty);
+        zCtx.moveTo(cx + tickIn,  ty); zCtx.lineTo(cx + tickOut, ty);
+        zCtx.stroke();
+      }
+
+      // Center-Detent Zero-Lock Micro-LED (lights emerald when locked at 1.00x)
+      zCtx.fillStyle = atZero ? 'rgba(52, 211, 153, 0.98)' : 'rgba(30, 41, 59, 0.85)';
+      zCtx.beginPath(); zCtx.arc(w - 8.5, zeroY, 2.3, 0, TWO_PI); zCtx.fill();
+
+      // Central Recessed Fader Slot
+      zCtx.fillStyle = '#05070c';
+      fillRoundedRect(zCtx, cx - 4, topPad - 2, 8, trackH + 4, 2.5);
+      zCtx.strokeStyle = 'rgba(30, 41, 59, 0.90)';
+      zCtx.lineWidth = 1.0;
+      strokeRoundedRect(zCtx, cx - 4, topPad - 2, 8, trackH + 4, 2.5);
+
+      // Detent-Anchored Luminous Fill Bar
+      if (!atZero) {
+        const fTop = Math.min(yPos, zeroY);
+        const fH   = Math.max(2.0, Math.abs(yPos - zeroY));
+        zCtx.fillStyle = hexToRgba(barCol, 0.86);
+        fillRoundedRect(zCtx, cx - 2.5, fTop, 5, fH, 1.5);
+      }
+
+      // Brushed DJ Pitch Fader Cap + White Sighting Hairline
+      zCtx.fillStyle = '#1e293b';
+      fillRoundedRect(zCtx, cx - capW * 0.5, yPos - capH * 0.5, capW, capH, 2.5);
+      zCtx.strokeStyle = atZero ? 'rgba(94, 234, 212, 0.95)' : 'rgba(148, 163, 184, 0.90)';
+      zCtx.lineWidth = 1.2;
+      strokeRoundedRect(zCtx, cx - capW * 0.5, yPos - capH * 0.5, capW, capH, 2.5);
+
+      zCtx.strokeStyle = '#f8fafc';
+      zCtx.lineWidth = 1.6;
+      zCtx.beginPath();
+      zCtx.moveTo(cx - capW * 0.38, yPos);
+      zCtx.lineTo(cx + capW * 0.38, yPos);
+      zCtx.stroke();
+
+      // Live Magnification Readout
+      zCtx.fillStyle = atZero ? '#5eead4' : '#fde047';
+      zCtx.fillText(zVal.toFixed(2) + 'x', cx, h - 13);
+      zCtx.restore();
+    }
+
+    function buildRadarZoomStripUI() {
+      const strip = document.getElementById('radarZoomStrip');
+      if (!strip) return;
+      zoomCanvas = document.createElement('canvas');
+      zoomCanvas.style.width = '100%';
+      zoomCanvas.style.height = '100%';
+      strip.appendChild(zoomCanvas);
+      zCtx = zoomCanvas.getContext('2d');
+      syncZoomUI = renderRadarZoomStrip;
+
+      let zoomDragging = false;
+      const mapZoomY = (clientY) => {
+        const rect = strip.getBoundingClientRect();
+        const y = clientY - rect.top;
+        const topPad = 34.0, trackH = Math.max(40.0, rect.height - 66.0);
+        return 1.0 - (y - topPad) / trackH;
+      };
+
+      strip.addEventListener('pointerdown', (ev) => {
+        zoomDragging = true;
+        strip.setPointerCapture(ev.pointerId);
+        setRadarZoomNorm(mapZoomY(ev.clientY), !ev.shiftKey);
+      });
+      strip.addEventListener('pointermove', (ev) => {
+        if (zoomDragging) setRadarZoomNorm(mapZoomY(ev.clientY), !ev.shiftKey);
+      });
+      strip.addEventListener('pointerup', () => { zoomDragging = false; });
+      strip.addEventListener('pointercancel', () => { zoomDragging = false; });
+      strip.addEventListener('dblclick', () => {
+        zoomDragging = false;
+        setRadarZoomNorm(0.5, false);
+      });
+      strip.addEventListener('wheel', handleViewportWheelZoom, { passive: false });
+      renderRadarZoomStrip();
     }
 
     radarCanvas.addEventListener('pointerdown', (ev) => {
@@ -6590,6 +7141,9 @@ void main() {
       stepPhysicsWithAutonomy(dt);
       stepAndRenderWebGL2(dt);
       renderTopologicalRadar(nowSec);
+      if (zoomCanvas && radarVisible && (zoomCanvas.clientWidth !== lastZoomW || zoomCanvas.clientHeight !== lastZoomH)) {
+        renderRadarZoomStrip();
+      }
 
       uiTick++;
       if ((uiTick & 3) === 0) {
@@ -6680,6 +7234,7 @@ void main() {
       // Standard Studio Boot
       buildPadMatrixUI();
       buildVectorFaderDeck();
+      buildRadarZoomStripUI();
       initWebGL2();
       lattice.nodes.forEach(nd => ensureNodeMeta(nd));
 
@@ -6690,7 +7245,7 @@ void main() {
         btnAuto.id = 'btnAutonomyToggle';
         btnAuto.type = 'button';
         btnAuto.title = 'Toggle Closed-Ecology & Ergodic Autopoietic Agency [Key A] (INFLOW sets Carrying Capacity N*)';
-        btnAuto.addEventListener('click', toggleAutonomy);
+        btnAuto.addEventListener('click', () => { toggleAutonomy(); btnAuto.blur(); });
         topoSel.parentNode.insertBefore(btnAuto, topoSel.nextSibling);
         syncAutonomyBtnUI();
       }
@@ -6700,9 +7255,14 @@ void main() {
 
       document.getElementById('btnAudioToggle').addEventListener('click', toggleAudioDSP);
       document.getElementById('btnBindMidi').addEventListener('click', bindWebMIDI);
-      topoSel.addEventListener('change', (e) => setTopology(parseInt(e.target.value, 10) || 0));
-      document.getElementById('d1ModeSelect').addEventListener('change', (e) => setDeckMode(0, parseInt(e.target.value, 10) || 0, false));
-      document.getElementById('d2ModeSelect').addEventListener('change', (e) => setDeckMode(1, parseInt(e.target.value, 10) || 0, false));
+      topoSel.addEventListener('change', (e) => { setTopology(parseInt(e.target.value, 10) || 0); e.target.blur(); });
+      document.getElementById('d1ModeSelect').addEventListener('change', (e) => { setDeckMode(0, parseInt(e.target.value, 10) || 0, false); e.target.blur(); });
+      document.getElementById('d2ModeSelect').addEventListener('change', (e) => { setDeckMode(1, parseInt(e.target.value, 10) || 0, false); e.target.blur(); });
+
+      // Prevent clicked studio buttons from retaining keyboard focus and stealing arrow/space keys
+      document.querySelectorAll('button').forEach(b => {
+        b.addEventListener('click', () => b.blur());
+      });
 
       document.getElementById('btnPopFront').addEventListener('click', () => popDeque('front'));
       document.getElementById('btnPushFront').addEventListener('click', () => pushDeque('front'));
@@ -6746,20 +7306,44 @@ void main() {
       });
 
       window.addEventListener('keydown', (ev) => {
-        if (ev.target && (ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT')) return;
-        if (ev.key === 'Shift') { shiftMask |= 4; updateShiftBank(); }
-        if (ev.key === 'Escape') exitFullscreenGPU();
-        else if (ev.key === 'a' || ev.key === 'A') toggleAutonomy();
-        else if (ev.code === 'BracketLeft' || ev.key === '[') setFocusNode(lattice.focusNode - 1);
-        else if (ev.code === 'BracketRight' || ev.key === ']') setFocusNode(lattice.focusNode + 1);
-        else if (ev.key === ',' || ev.key === '<') popDeque('front');
-        else if (ev.key === '.' || ev.key === '>') pushDeque('front');
-        else if (ev.key === '-' || ev.key === '_') popDeque('back');
-        else if (ev.key === '=' || ev.key === '+') pushDeque('back');
-        else if (ev.key === '0') resetDequeTo8();
-        else if (ev.key === 't' || ev.key === 'T') setTopology(state.activeTopology + 1);
-        else if (ev.key === 'g' || ev.key === 'G') setGpuRegime(state.activeRegime + 1);
-        else if (ev.key >= '1' && ev.key <= '4') {
+        const tag = ev.target && ev.target.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || (ev.target && ev.target.isContentEditable)) return;
+        if (ev.key === 'Shift') { shiftMask |= 4; updateShiftBank(); return; }
+        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+        if (ev.key === 'Escape') {
+          exitFullscreenGPU();
+        } else if (ev.key === 'ArrowLeft' || ev.code === 'BracketLeft' || ev.key === '[') {
+          ev.preventDefault();
+          setFocusNode(lattice.focusNode - 1);
+        } else if (ev.key === 'ArrowRight' || ev.code === 'BracketRight' || ev.key === ']') {
+          ev.preventDefault();
+          setFocusNode(lattice.focusNode + 1);
+        } else if (ev.key === 'ArrowUp') {
+          ev.preventDefault();
+          nudgeFocusSpin(ev.shiftKey ? 0.01 : 0.04);
+        } else if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          nudgeFocusSpin(ev.shiftKey ? -0.01 : -0.04);
+        } else if (tag === 'SELECT') {
+          return;
+        } else if (ev.key === 'a' || ev.key === 'A') {
+          toggleAutonomy();
+        } else if (ev.key === ',' || ev.key === '<') {
+          popDeque('front');
+        } else if (ev.key === '.' || ev.key === '>') {
+          pushDeque('front');
+        } else if (ev.key === '-' || ev.key === '_') {
+          popDeque('back');
+        } else if (ev.key === '=' || ev.key === '+') {
+          pushDeque('back');
+        } else if (ev.key === '0') {
+          resetDequeTo8();
+        } else if (ev.key === 't' || ev.key === 'T') {
+          setTopology(state.activeTopology + 1);
+        } else if (ev.key === 'g' || ev.key === 'G') {
+          setGpuRegime(state.activeRegime + 1);
+        } else if (ev.key >= '1' && ev.key <= '4') {
           const m = parseInt(ev.key, 10) - 1;
           setDeckMode(0, m, false); setDeckMode(1, m, false);
         }
@@ -6771,6 +7355,7 @@ void main() {
       syncDequeUI();
       syncPadBankUI(true);
       syncFaderUI();
+      renderRadarZoomStrip();
       lastRafMs = performance.now();
       requestAnimationFrame(animateLaboratory);
     };
