@@ -132,6 +132,11 @@
       border-left: none;
       border-right: 1px solid rgba(30, 41, 59, 0.95);
     }
+    .gpu-pane:fullscreen .zoom-strip,
+    .gpu-pane:-webkit-full-screen .zoom-strip,
+    .gpu-pane.gpu-maximized .zoom-strip {
+      display: none !important;
+    }
 
     .log-strip {
       display: flex; align-items: center; gap: 10px;
@@ -170,6 +175,11 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .sem-bar { width: 3.5px; height: 14px; border-radius: 2px; flex-shrink: 0; }
+    .sem-key {
+      margin-left: auto; flex-shrink: 0; font-size: 8.6px; font-weight: 700;
+      padding: 0 3.5px; border-radius: 3px; line-height: 1.35; opacity: 0.78;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+    }
 
     .fader-section {
       background: var(--bg-deck); border: 1px solid var(--border);
@@ -279,14 +289,14 @@
         <span id="hudTitle" class="hud-title">ERGOSPHERIC WAVEFIELD LAB &mdash; VARIABLE-N AUTOPOIET DEQUE &amp; 128 SEMAPHORES</span>
         <span id="focusBadge" class="focus-pill">FOCUS: N1: E2 (1/1) &bull; NATIVE</span>
       </div>
-      <div id="hudDetail" class="hud-detail">Deck 1 (, / .) = Front (-/+) &bull; Deck 2 (- / +) = Back (-/+) &bull; &larr;/&rarr; or [/] = Focus &bull; &uarr;/&darr; = Spin (Shift = Fine) &bull; A = Auto &bull; 1-4 = Modes &bull; T = Topo &bull; G = Regime.</div>
+      <div id="hudDetail" class="hud-detail">Pads: 1-4 / Q-R (D1), A-F / Z-V (D2, +Shift = Bank II) &bull; Tab / Shift+Tab = Modes &bull; P = Auto &bull; Deck 1 (, / .) = Front (-/+) &bull; Deck 2 (- / +) = Back (-/+) &bull; &larr;/&rarr; = Focus &bull; &uarr;/&darr; = Spin &bull; T = Topo &bull; G = Regime.</div>
     </div>
   </section>
 
   <!-- 4. DUAL-DECK MODE & VARIABLE-N DEQUE TRANSPORT BAR (FLX4 MIRROR) -->
   <section class="panel deque-bar">
     <div class="deck-side">
-      <select id="d1ModeSelect" class="sel-d1" title="Deck 1 Pad Mode (Row 1 Pads 1-8)">
+      <select id="d1ModeSelect" class="sel-d1" title="Deck 1 Pad Mode (Row 1 Pads 1-8) [Tab / Shift+Tab]">
         <option value="0">D1: M0 HOT CUE (Core)</option>
         <option value="1">D1: M1 PAD FX (Graph/Gauge)</option>
         <option value="2">D1: M2 BEAT JMP (Phase/Spec)</option>
@@ -306,7 +316,7 @@
     <div class="deck-side">
       <button id="btnPopBack" class="btn-cue" title="Deck 2 CUE [Key -]: Pop -1 Autopoiet from Deque BACK">CUE -Back</button>
       <button id="btnPushBack" class="btn-play-b" title="Deck 2 PLAY [Key =]: Push +1 Autopoiet onto Deque BACK">PLAY +Back</button>
-      <select id="d2ModeSelect" class="sel-d2" title="Deck 2 Pad Mode (Row 2 Pads 9-16)">
+      <select id="d2ModeSelect" class="sel-d2" title="Deck 2 Pad Mode (Row 2 Pads 9-16) [Tab / Shift+Tab]">
         <option value="0">D2: M0 HOT CUE (Core)</option>
         <option value="1">D2: M1 PAD FX (Graph/Gauge)</option>
         <option value="2">D2: M2 BEAT JMP (Phase/Spec)</option>
@@ -5756,16 +5766,22 @@ void main() {
       return {
         render: render,
         checkResize: () => {
-          if (opts.isVisible() && (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH)) render();
+          if (!opts.isVisible()) { lastW = 0; lastH = 0; return; }
+          if (canvas.clientWidth !== lastW || canvas.clientHeight !== lastH) render();
         }
       };
+    }
+
+    function isGpuFullscreenActive() {
+      const gp = document.getElementById('gpuPane');
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement || (gp && gp.classList.contains('gpu-maximized')));
     }
 
     function buildZoomStripsUI() {
       gpuZoomCtrl = createZoomStripController({
         elementId: 'gpuZoomStrip',
         ledSide:   'left',
-        isVisible: () => true,
+        isVisible: () => !isGpuFullscreenActive(),
         getNorm:   () => (state.gpuZoomNorm !== undefined ? state.gpuZoomNorm : 0.5),
         getZoom:   () => (state.gpuUserZoom || 1.0),
         setNorm:   setGpuZoomNorm,
@@ -5833,6 +5849,20 @@ void main() {
       elFocusBadge.textContent = 'FOCUS: ' + lattice.nodes[fIdx].name + ' \u2022 ' + (lattice.graphTopo || 'native').toUpperCase();
     }
 
+    const PAD_KEY_LABELS = ['1', '2', '3', '4', 'Q', 'W', 'E', 'R', 'A', 'S', 'D', 'F', 'Z', 'X', 'C', 'V'];
+    const PAD_CODE_MAP   = {
+      Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3,
+      KeyQ:   4, KeyW:   5, KeyE:   6, KeyR:   7,
+      KeyA:   8, KeyS:   9, KeyD:  10, KeyF:  11,
+      KeyZ:  12, KeyX:  13, KeyC:  14, KeyV:  15
+    };
+    const PAD_KEY_MAP    = {
+      '1': 0, '2': 1, '3': 2, '4': 3,
+      'q': 4, 'w': 5, 'e': 6, 'r': 7,
+      'a': 8, 's': 9, 'd': 10, 'f': 11,
+      'z': 12, 'x': 13, 'c': 14, 'v': 15
+    };
+
     function buildPadMatrixUI() {
       const r1 = document.getElementById('semaphoreRow1'), r2 = document.getElementById('semaphoreRow2');
       for (let slot = 0; slot < 16; slot++) {
@@ -5842,14 +5872,18 @@ void main() {
         const bar = document.createElement('span');
         bar.className = 'sem-bar';
         const lbl = document.createElement('span');
+        lbl.style.flex = '1 1 auto'; lbl.style.minWidth = '0';
         lbl.style.overflow = 'hidden'; lbl.style.textOverflow = 'ellipsis';
-        btn.appendChild(bar); btn.appendChild(lbl);
+        const kbd = document.createElement('span');
+        kbd.className = 'sem-key';
+        kbd.textContent = PAD_KEY_LABELS[slot];
+        btn.appendChild(bar); btn.appendChild(lbl); btn.appendChild(kbd);
         btn.addEventListener('click', (ev) => {
           const sh = (state.padBank === 1 || ev.shiftKey) ? 16 : 0;
           const baseM = slot < 8 ? state.d1Mode : state.d2Mode;
           triggerSemaphore(baseM * 32 + sh + slot);
         });
-        padButtons.push({ btn, bar, lbl });
+        padButtons.push({ btn, bar, lbl, kbd });
         (slot < 8 ? r1 : r2).appendChild(btn);
       }
     }
@@ -5877,12 +5911,15 @@ void main() {
           padSpecCache[slot] = semIdx;
           padLitCache[slot]  = isLit;
           const pb = padButtons[slot];
+          const kHint = PAD_KEY_LABELS[slot];
           pb.bar.style.backgroundColor = isLit ? '#090c12' : sp.col;
           pb.btn.style.backgroundColor = hexToRgba(sp.col, isLit ? 0.86 : 0.20);
           pb.btn.style.borderColor     = hexToRgba(sp.col, isLit ? 1.00 : 0.55);
           pb.btn.style.color           = isLit ? '#07090e' : '#f1f5f9';
+          pb.kbd.style.borderColor     = isLit ? 'rgba(7, 9, 14, 0.35)' : hexToRgba(sp.col, 0.42);
+          pb.kbd.style.color           = isLit ? '#07090e' : '#cbd5e1';
           pb.lbl.textContent           = (isLit ? '\u25CF ' : '') + sp.acro + ' \u00B7 ' + sp.name;
-          pb.btn.title                 = '[' + MODE_NAMES[sp.mode] + '] ' + sp.tip;
+          pb.btn.title                 = '[Key ' + kHint + ' / Shift+' + kHint + ' \u2022 ' + MODE_NAMES[sp.mode] + '] ' + sp.tip;
         }
       }
     };
@@ -7418,7 +7455,7 @@ void main() {
         const btnAuto = document.createElement('button');
         btnAuto.id = 'btnAutonomyToggle';
         btnAuto.type = 'button';
-        btnAuto.title = 'Toggle Closed-Ecology & Ergodic Autopoietic Agency [Key A] (INFLOW sets Carrying Capacity N*)';
+        btnAuto.title = 'Toggle Closed-Ecology & Ergodic Autopoietic Agency [Key P] (INFLOW sets Carrying Capacity N*)';
         btnAuto.addEventListener('click', () => { toggleAutonomy(); btnAuto.blur(); });
         topoSel.parentNode.insertBefore(btnAuto, topoSel.nextSibling);
         syncAutonomyBtnUI();
@@ -7461,23 +7498,30 @@ void main() {
         ev.currentTarget.textContent = radarVisible ? 'View: Split Lab' : 'View: Full Wavefield';
       });
 
+      const gpuZoomStripEl = document.getElementById('gpuZoomStrip');
+      const syncFullscreenChrome = () => {
+        const isFs = isGpuFullscreenActive();
+        btnExitMax.classList.toggle('hidden', !isFs);
+        if (gpuZoomStripEl) gpuZoomStripEl.classList.toggle('hidden', isFs);
+        if (!isFs && syncGpuZoomUI) syncGpuZoomUI();
+      };
+
       const exitFullscreenGPU = () => {
         if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
         gpuPane.classList.remove('gpu-maximized');
-        btnExitMax.classList.add('hidden');
+        syncFullscreenChrome();
       };
       document.getElementById('btnFullscreenGpu').addEventListener('click', () => {
-        if (document.fullscreenElement || gpuPane.classList.contains('gpu-maximized')) { exitFullscreenGPU(); return; }
+        if (isGpuFullscreenActive()) { exitFullscreenGPU(); return; }
         if (gpuPane.requestFullscreen) {
-          gpuPane.requestFullscreen().then(() => btnExitMax.classList.remove('hidden')).catch(() => {
-            gpuPane.classList.add('gpu-maximized'); btnExitMax.classList.remove('hidden');
+          gpuPane.requestFullscreen().then(syncFullscreenChrome).catch(() => {
+            gpuPane.classList.add('gpu-maximized'); syncFullscreenChrome();
           });
-        } else { gpuPane.classList.add('gpu-maximized'); btnExitMax.classList.remove('hidden'); }
+        } else { gpuPane.classList.add('gpu-maximized'); syncFullscreenChrome(); }
       });
       btnExitMax.addEventListener('click', exitFullscreenGPU);
-      document.addEventListener('fullscreenchange', () => {
-        if (!document.fullscreenElement && !gpuPane.classList.contains('gpu-maximized')) btnExitMax.classList.add('hidden');
-      });
+      document.addEventListener('fullscreenchange', syncFullscreenChrome);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenChrome);
 
       window.addEventListener('keydown', (ev) => {
         const tag = ev.target && ev.target.tagName;
@@ -7485,8 +7529,19 @@ void main() {
         if (ev.key === 'Shift') { shiftMask |= 4; updateShiftBank(); return; }
         if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
 
+        const padSlot = (ev.code && PAD_CODE_MAP[ev.code] !== undefined)
+          ? PAD_CODE_MAP[ev.code]
+          : PAD_KEY_MAP[(ev.key || '').toLowerCase()];
+
         if (ev.key === 'Escape') {
           exitFullscreenGPU();
+        } else if (ev.key === 'Tab') {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            const step = ev.shiftKey ? -1 : 1;
+            setDeckMode(0, modPos(state.d1Mode + step, 4), false);
+            setDeckMode(1, modPos(state.d2Mode + step, 4), false);
+          }
         } else if (ev.key === 'ArrowLeft' || ev.code === 'BracketLeft' || ev.key === '[') {
           ev.preventDefault();
           setFocusNode(lattice.focusNode - 1);
@@ -7501,8 +7556,15 @@ void main() {
           nudgeFocusSpin(ev.shiftKey ? -0.01 : -0.04);
         } else if (tag === 'SELECT') {
           return;
-        } else if (ev.key === 'a' || ev.key === 'A') {
-          toggleAutonomy();
+        } else if (padSlot !== undefined) {
+          ev.preventDefault();
+          if (!ev.repeat) {
+            const sh    = (state.padBank === 1 || ev.shiftKey) ? 16 : 0;
+            const baseM = padSlot < 8 ? state.d1Mode : state.d2Mode;
+            triggerSemaphore(baseM * 32 + sh + padSlot);
+          }
+        } else if (ev.code === 'KeyP' || ev.key === 'p' || ev.key === 'P') {
+          if (!ev.repeat) toggleAutonomy();
         } else if (ev.key === ',' || ev.key === '<') {
           popDeque('front');
         } else if (ev.key === '.' || ev.key === '>') {
@@ -7517,9 +7579,6 @@ void main() {
           setTopology(state.activeTopology + 1);
         } else if (ev.key === 'g' || ev.key === 'G') {
           setGpuRegime(state.activeRegime + 1);
-        } else if (ev.key >= '1' && ev.key <= '4') {
-          const m = parseInt(ev.key, 10) - 1;
-          setDeckMode(0, m, false); setDeckMode(1, m, false);
         }
       });
       window.addEventListener('keyup', (ev) => {
